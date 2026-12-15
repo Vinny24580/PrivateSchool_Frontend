@@ -1,0 +1,25 @@
+/* ==========================================================
+   Form-I, step 1 (General information): BEM naming
+   ========================================================== */
+
+.general-info__title {
+  color: var(--p-navy);
+}
+
+/* Arts / Commerce / Science cards */
+.general-info__choice {
+  padding: 8px 16px;
+  border: 1px solid var(--p-border);
+  border-radius: var(--mantine-radius-md);
+}
+.general-info__choice[data-checked] {
+  border-color: var(--p-navy);
+  background: var(--mantine-color-blue-0);
+}
+
+/* Grey box that groups the curriculum selects */
+.general-info__curriculum {
+  padding: 16px;
+  background: var(--p-bg);
+  border-radius: var(--mantine-radius-md);
+}

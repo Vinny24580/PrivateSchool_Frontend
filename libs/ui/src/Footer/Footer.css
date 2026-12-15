@@ -1,0 +1,11 @@
+
+/* ---------- Footer ---------- */
+.site-footer {
+  background: var(--p-navy);
+  color: #e2e8f0;
+  padding-block: 12px;
+}
+.site-footer__link.mantine-Anchor-root {
+  color: #e2e8f0;
+  font-size: 12px;
+}

@@ -1,0 +1,21 @@
+
+/* ---------- Top bar ---------- */
+.top-bar {
+  background: var(--p-navy-dark);
+  color: #cbd5e1;
+  padding-block: 8px;
+  border-bottom: 3px solid var(--p-amber);
+}
+.top-bar__dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #3b5b8f;
+  display: inline-block;
+}
+.top-bar__btn.mantine-Button-root {
+  background: transparent;
+  color: #fff;
+  border-color: #2c4a7c;
+  font-weight: 500;
+}

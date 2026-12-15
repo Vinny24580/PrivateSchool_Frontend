@@ -1,0 +1,35 @@
+import ApplicationFormLayout from '../../shared/components/ApplicationFormLayout/ApplicationFormLayout';
+import StepPlaceholder from '../../shared/components/StepPlaceholder/StepPlaceholder';
+import { useFormSteps } from '../../shared/hooks/useFormSteps';
+import GeneralInformation from './components/GeneralInformation/GeneralInformation';
+import { steps } from './data/steps';
+
+/* ---------- Page ---------- */
+
+export function EstablishmentAndUpgradation() {
+  const { activeIndex, goTo, next, progress } = useFormSteps(steps.length);
+  const activeStep = steps[activeIndex];
+
+  /* Add each step here as you build it, keyed by the key in data/steps.ts */
+  const stepViews: Record<string, React.ReactNode> = {
+    general: <GeneralInformation />,
+  };
+
+  return (
+    <ApplicationFormLayout
+      breadcrumbs={['Dashboard', 'Apply New Application', 'Form I']}
+      title="Application for Establishment of new school (Form-I)"
+      note="[See Rule 29(1)] · * Mandatory fields"
+      steps={steps}
+      activeIndex={activeIndex}
+      progress={progress}
+      onStepChange={goTo}
+      onReset={() => goTo(0)}
+      onNext={next}
+    >
+      {stepViews[activeStep.key] ?? <StepPlaceholder title={activeStep.label} />}
+    </ApplicationFormLayout>
+  );
+}
+
+export default EstablishmentAndUpgradation;

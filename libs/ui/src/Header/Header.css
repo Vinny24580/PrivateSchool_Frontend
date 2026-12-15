@@ -1,0 +1,35 @@
+/* ---------- Header ---------- */
+.site-header {
+  background: var(--p-white);
+  border-bottom: 1px solid var(--p-border);
+}
+.site-header__title {
+  color: var(--p-navy);
+}
+.site-header__portal {
+  color: var(--p-navy);
+}
+
+/* ---------- Profile menu (append to Header.css) ---------- */
+.site-header__profile {
+  padding: 6px 12px 6px 8px;
+  background: var(--p-white);
+  border: 1px solid var(--p-border);
+  border-radius: var(--mantine-radius-md);
+  color: var(--mantine-color-gray-7);
+  flex-shrink: 0;
+}
+.site-header__profile:hover {
+  background: var(--p-bg);
+}
+.site-header__profile-name {
+  color: var(--mantine-color-gray-9);
+}
+.site-header__avatar.mantine-ThemeIcon-root {
+  background: var(--mantine-color-yellow-1);
+  color: var(--p-amber);
+}
+.site-header__school-icon.mantine-ThemeIcon-root {
+  background: var(--mantine-color-gray-1);
+  color: var(--p-navy);
+}

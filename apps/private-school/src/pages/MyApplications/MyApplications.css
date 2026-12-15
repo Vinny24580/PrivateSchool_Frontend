@@ -1,0 +1,73 @@
+/* ==========================================================
+   My Applications page: BEM naming (block__element--modifier)
+   Layout and spacing come from Mantine; this file holds colours,
+   borders and the few custom pieces only.
+   ========================================================== */
+
+.applications-page {
+  background: var(--p-bg);
+  min-height: 60vh;
+}
+.applications-page__title {
+  color: var(--mantine-color-gray-9);
+  font-weight: 700;
+}
+
+/* ---------- Stat cards ---------- */
+.applications-stat {
+  background: var(--p-white);
+  border-color: var(--p-border);
+}
+.applications-stat__count {
+  color: var(--p-navy);
+  font-weight: 700;
+}
+.applications-stat__icon--drafts.mantine-ThemeIcon-root {
+  background: var(--mantine-color-yellow-1);
+  color: var(--p-amber);
+}
+.applications-stat__icon--review.mantine-ThemeIcon-root {
+  background: var(--mantine-color-gray-1);
+  color: var(--p-navy);
+}
+.applications-stat__icon--completed.mantine-ThemeIcon-root {
+  background: var(--mantine-color-green-0);
+  color: var(--mantine-color-green-8);
+}
+
+/* ---------- "Apply New Application" card ---------- */
+.applications-cta {
+  background: var(--p-navy);
+  color: var(--p-white);
+  text-decoration: none;
+  transition: background 0.15s ease;
+}
+.applications-cta:hover {
+  background: var(--p-navy-dark);
+}
+.applications-cta__icon.mantine-ThemeIcon-root {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--p-white);
+}
+.applications-cta__title {
+  color: var(--p-white);
+}
+.applications-cta__text {
+  color: var(--mantine-color-blue-1);
+}
+
+/* ---------- List / empty state ---------- */
+.applications-list {
+  background: var(--p-white);
+}
+.applications-empty {
+  border: 1px solid var(--p-border);
+  border-radius: var(--mantine-radius-md);
+}
+.applications-empty__icon.mantine-ThemeIcon-root {
+  background: var(--mantine-color-gray-1);
+  color: var(--p-navy);
+}
+.applications-empty__title {
+  color: var(--p-navy);
+}

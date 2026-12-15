@@ -1,0 +1,83 @@
+@import 'tailwindcss';
+
+:root {
+    --p-navy: #12305f;
+    --p-navy-dark: #0b2447;
+    --p-amber: #f59e0b;
+    /* --p-bg: #f3f6fb; */
+    --p-bg: #F4F7FB;
+    --p-border: #e2e8f0;
+    /* --p-themebg: #F4F7FB; */
+    --p-white: #ffffff;
+  
+    /* min-height: 100vh; */
+}
+
+@font-face {
+    font-family: 'Inter';
+    src: url('./fonts/Inter-Bold.woff2') format('woff2'),
+        url('./fonts/Inter-Bold.woff') format('woff');
+    font-weight: bold;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Inter';
+    src: url('./fonts/Inter-Regular.woff2') format('woff2'),
+        url('./fonts/Inter-Regular.woff') format('woff');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Inter';
+    src: url('./fonts/Inter-SemiBold.woff2') format('woff2'),
+        url('./fonts/Inter-SemiBold.woff') format('woff');
+    font-weight: 600;
+    font-style: normal;
+    font-display: swap;
+}
+
+@theme {
+    --font-sans: "Inter", sans-serif;
+}
+
+body {
+    font-family: "Inter", sans-serif;
+    /* @apply bg-rose-700; */
+    /* background-color: var(--p-themebg); */
+    background: var(--p-bg);
+    color: #1f2937;
+}
+
+/* ---------- Buttons ---------- */
+button, a{
+    cursor: pointer !important;
+}
+button.mantine-Button-root{
+    font-size: 14px;
+    /* min-height: 38px; */
+}
+.btn-primary.mantine-Button-root {
+    background: var(--p-amber);
+    color: #1f2937;
+    font-weight: 600;
+}
+
+.btn-primary.mantine-Button-root:hover {
+    background: #d98a06;
+}
+
+.btn-outline.mantine-Button-root {
+    color: var(--p-navy);
+    border-color: var(--p-navy);
+    font-weight: 600;
+}
+
+/* ---------- Section title ---------- */
+.section-title {
+    color: var(--p-navy);
+    font-size: 26px;
+}

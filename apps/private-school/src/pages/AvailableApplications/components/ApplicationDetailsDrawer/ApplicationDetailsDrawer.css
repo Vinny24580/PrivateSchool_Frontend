@@ -1,0 +1,90 @@
+/* Drawer panel: full height, header on top, content scrolls, footer pinned.
+   The extra .mantine-Drawer-* class makes these win over Mantine's defaults. */
+.details-drawer.mantine-Drawer-content {
+  display: flex;
+  flex-direction: column;
+  max-width: 100vw;
+  overflow: hidden;
+  background: var(--p-white);
+}
+.details-drawer__body.mantine-Drawer-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+}
+.details-drawer__scroll {
+  flex: 1;
+  overflow-y: auto;
+}
+.details-drawer__footer {
+  flex-shrink: 0;
+  background: var(--p-white);
+  border-top: 1px solid var(--p-border);
+}
+
+/* ---------- Header ---------- */
+.details-drawer__header.mantine-Drawer-header {
+  align-items: flex-start;
+  padding: 16px;
+  border-bottom: 1px solid var(--p-border);
+}
+.details-drawer__title {
+  color: var(--p-navy);
+  font-size: var(--mantine-font-size-md);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+/* ---------- Quick facts ---------- */
+.details-drawer__stat {
+  padding: 12px 14px;
+  background: var(--mantine-color-gray-1);
+  border-radius: var(--mantine-radius-md);
+}
+.details-drawer__stat-value {
+  color: var(--p-navy);
+}
+
+/* ---------- Section headings ---------- */
+.details-drawer__bar {
+  width: 4px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--p-amber);
+}
+.details-drawer__heading {
+  color: var(--p-navy);
+}
+
+/* ---------- Required documents ---------- */
+.details-drawer__docs {
+  border-color: var(--p-border);
+  overflow: hidden;
+}
+.details-drawer__doc + .details-drawer__doc {
+  border-top: 1px solid var(--p-border);
+}
+.details-drawer__badge.mantine-Badge-root {
+  background: var(--mantine-color-yellow-0);
+  color: var(--mantine-color-yellow-9);
+  font-weight: 600;
+}
+
+/* ---------- Application fees ---------- */
+.details-drawer__fee {
+  background: var(--p-bg);
+  border-color: var(--p-border);
+}
+.details-drawer__fee-amount {
+  color: var(--p-navy);
+}
+
+/* ---------- Close button ---------- */
+.details-drawer__close.mantine-Button-root {
+  background: var(--p-bg);
+  border-color: var(--p-border);
+  color: var(--mantine-color-gray-7);
+  font-weight: 600;
+}

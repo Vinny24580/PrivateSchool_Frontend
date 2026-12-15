@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compileOnSave": false,
+  "files": [],
+  "references": [
+    {
+      "path": "./apps/private-school-e2e"
+    },
+    {
+      "path": "./apps/private-school"
+    },
+    {
+      "path": "./libs/ui"
+    }
+  ]
+}

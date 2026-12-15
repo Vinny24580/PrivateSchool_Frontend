@@ -1,0 +1,8 @@
+{
+  "name": "@private-school/private-school",
+  "version": "0.0.1",
+  "private": true,
+  "nx": {
+    "name": "private-school"
+  }
+}

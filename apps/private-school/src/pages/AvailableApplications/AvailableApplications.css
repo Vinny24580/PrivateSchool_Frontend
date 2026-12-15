@@ -1,0 +1,59 @@
+/* ==========================================================
+   Available Applications page: BEM naming (block__element--modifier)
+   Layout and spacing come from Mantine; this file holds colours,
+   borders and the few custom pieces only.
+   ========================================================== */
+
+.available-page {
+  background: var(--p-bg);
+  min-height: 60vh;
+}
+.available-page__title {
+  color: var(--mantine-color-gray-9);
+  font-weight: 700;
+}
+.available-page__back.mantine-Button-root {
+  background: var(--mantine-color-blue-1);
+  color: var(--p-navy);
+  font-weight: 600;
+}
+.available-page__back.mantine-Button-root:hover {
+  background: var(--mantine-color-blue-2);
+}
+
+/* ---------- Application cards ---------- */
+.available-card {
+  background: var(--p-white);
+  border-top: 4px solid transparent;
+  overflow: hidden;
+}
+.available-card--form-1 { border-top-color: var(--mantine-color-red-7); }
+.available-card--form-2 { border-top-color: var(--mantine-color-blue-9); }
+.available-card--noc    { border-top-color: var(--mantine-color-violet-6); }
+.available-card--review { border-top-color: var(--mantine-color-teal-6); }
+
+.available-card__icon--form-1.mantine-ThemeIcon-root { background: var(--mantine-color-red-0);    color: var(--mantine-color-red-7); }
+.available-card__icon--form-2.mantine-ThemeIcon-root { background: var(--mantine-color-blue-0);   color: var(--mantine-color-blue-9); }
+.available-card__icon--noc.mantine-ThemeIcon-root    { background: var(--mantine-color-violet-0); color: var(--mantine-color-violet-6); }
+.available-card__icon--review.mantine-ThemeIcon-root { background: var(--mantine-color-teal-0);   color: var(--mantine-color-teal-6); }
+
+.available-card__tag.mantine-Badge-root {
+  background: var(--mantine-color-gray-1);
+  color: var(--p-navy);
+  font-weight: 600;
+}
+.available-card__title {
+  color: var(--p-navy);
+}
+.available-card__dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--mantine-color-gray-4);
+}
+.available-card__details.mantine-Button-root {
+  background: var(--p-bg);
+  border-color: var(--p-border);
+  color: var(--mantine-color-gray-7);
+  font-weight: 600;
+}
