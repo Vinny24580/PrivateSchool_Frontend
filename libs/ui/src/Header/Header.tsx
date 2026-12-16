@@ -43,7 +43,7 @@ function ProfileMenu() {
           aria-label="Applicant menu"
           className="site-header__profile"
         >
-          <Group gap={{ base: 4, sm: 'sm' }} wrap="nowrap">
+          <Flex gap={{ base: 4, sm: 'sm' }} align="center" wrap="nowrap">
             <ThemeIcon size={40} radius="md" className="site-header__avatar">
               <IconUser size={20} />
             </ThemeIcon>
@@ -56,7 +56,7 @@ function ProfileMenu() {
               </Text>
             </Stack>
             <IconChevronDown size={16} />
-          </Group>
+          </Flex>
         </UnstyledButton>
       </Menu.Target>
 
