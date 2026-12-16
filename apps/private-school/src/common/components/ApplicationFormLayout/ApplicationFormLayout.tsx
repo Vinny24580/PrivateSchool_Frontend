@@ -57,9 +57,9 @@ export function ApplicationFormLayout({
       {/* Hero */}
       <Box component="section" className="app-form__hero">
         <SiteContainer>
-          <Group justify="space-between" align="flex-end" py={24} pb={64}>
+          <Group justify="space-between" py={24} pb={64}>
             <Stack gap={4}>
-              <Breadcrumbs separator=">" className="app-form__crumbs">
+              <Breadcrumbs separator="/" className="app-form__crumbs">
                 {breadcrumbs.map((label, index) => (
                   <Text
                     key={label}
@@ -99,7 +99,11 @@ export function ApplicationFormLayout({
       </Box>
 
       {/* Body */}
-      <Box component="section" className="app-form__body">
+      <Box
+        component="section"
+        className="app-form__body"
+        pb={{ base: 32, lg: 48 }}
+      >
         <SiteContainer>
           <Grid>
             {/* Left: progress + steps */}
@@ -142,11 +146,11 @@ export function ApplicationFormLayout({
                             radius="md"
                             className="app-form__step-no"
                           >
-                            <Text size="xs" fw={700} inherit>
+                            <Text size="sm" fw={600}>
                               {index + 1}
                             </Text>
                           </ThemeIcon>
-                          <Text size="sm" fw={600} inherit>
+                          <Text size="sm" fw={600}>
                             {step.label}
                           </Text>
                         </Group>

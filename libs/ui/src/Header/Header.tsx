@@ -42,7 +42,7 @@ function ProfileMenu() {
             <ThemeIcon size={40} radius="md" className="site-header__avatar">
               <IconUser size={20} />
             </ThemeIcon>
-            <Stack gap={0} visibleFrom="sm">
+            <Stack gap={0}>
               <Text size="sm" fw={600} className="site-header__profile-name">
                 Applicant Name
               </Text>
@@ -91,16 +91,16 @@ export function Header({ showProfile = false }: { showProfile?: boolean }) {
       {/* Header */}
       <Box component="header" className="site-header">
         <SiteContainer>
-          <Group justify="space-between" wrap="nowrap" py="sm">
-  <Group gap="md" wrap="nowrap" miw={0}>
-    <Image
-      src={emblem}
-      alt="Haryana emblem"
-      h={60}
-      w="auto"
-      fit="contain"
-    />
-    <Stack gap={0} miw={0}>
+          <Group justify="space-between" py="sm">
+            <Group gap="md" wrap="nowrap" miw={0}>
+              <Image
+                src={emblem}
+                alt="Haryana emblem"
+                h={60}
+                w="auto"
+                fit="contain"
+              />
+              <Stack gap={0} miw={0}>
                 <Title
                   // order={4}
                   fz={{ base: 16, md: 18 }}
