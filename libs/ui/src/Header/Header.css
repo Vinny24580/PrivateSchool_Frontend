@@ -33,3 +33,9 @@
   background: var(--mantine-color-gray-1);
   color: var(--p-navy);
 }
+
+@media (max-width: 767.98px) {
+  .site-header__profile {
+    padding: 3px 7px 3px 3px;
+  }
+}

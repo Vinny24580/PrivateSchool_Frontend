@@ -2,6 +2,7 @@ import {
   Box,
   Container,
   Divider,
+  Flex,
   Group,
   Image,
   Menu,
@@ -37,12 +38,16 @@ function ProfileMenu() {
   return (
     <Menu position="bottom-end" width={260} shadow="md" radius="md">
       <Menu.Target>
-        <UnstyledButton className="site-header__profile">
-          <Group gap="sm" wrap="nowrap">
+        <UnstyledButton
+          ml="auto"
+          aria-label="Applicant menu"
+          className="site-header__profile"
+        >
+          <Group gap={{ base: 4, sm: 'sm' }} wrap="nowrap">
             <ThemeIcon size={40} radius="md" className="site-header__avatar">
               <IconUser size={20} />
             </ThemeIcon>
-            <Stack gap={0}>
+            <Stack gap={0} visibleFrom="sm">
               <Text size="sm" fw={600} className="site-header__profile-name">
                 Applicant Name
               </Text>
@@ -56,6 +61,17 @@ function ProfileMenu() {
       </Menu.Target>
 
       <Menu.Dropdown>
+        {/* Phones only: name and ID are not shown on the button */}
+        <Stack gap={0} px="sm" py="xs" hiddenFrom="sm">
+          <Text size="sm" fw={600} className="site-header__profile-name">
+            Applicant Name
+          </Text>
+          <Text size="xs" c="dimmed">
+            [Applicant ID]
+          </Text>
+        </Stack>
+        <Divider my={4} hiddenFrom="sm" />
+
         <Group gap="sm" wrap="nowrap" p="xs">
           <ThemeIcon size={40} radius="md" className="site-header__school-icon">
             <IconUser size={20} />
@@ -82,7 +98,6 @@ function ProfileMenu() {
     </Menu>
   );
 }
-
 /* ---------- Page ---------- */
 
 export function Header({ showProfile = false }: { showProfile?: boolean }) {
@@ -91,19 +106,22 @@ export function Header({ showProfile = false }: { showProfile?: boolean }) {
       {/* Header */}
       <Box component="header" className="site-header">
         <SiteContainer>
-          <Group justify="space-between" py="sm">
+          <Group
+            justify="space-between"
+            py="sm"
+            wrap={showProfile ? 'nowrap' : 'wrap'}
+          >
             <Group gap="md" wrap="nowrap" miw={0}>
               <Image
                 src={emblem}
                 alt="Haryana emblem"
-                h={60}
+                h={showProfile ? { base: 44, sm: 60 } : 60}
                 w="auto"
                 fit="contain"
               />
               <Stack gap={0} miw={0}>
                 <Title
-                  // order={4}
-                  fz={{ base: 16, md: 18 }}
+                  fz={{ base: showProfile ? 14 : 16, md: 18 }}
                   className="site-header__title"
                 >
                   Department of School Education
@@ -121,7 +139,7 @@ export function Header({ showProfile = false }: { showProfile?: boolean }) {
             {showProfile ? (
               <ProfileMenu />
             ) : (
-              <Group gap="sm" wrap="nowrap">
+              <Group gap="sm" wrap="nowrap" ml={{ base: 0, md: 'auto' }}>
                 <Image
                   src={portalLogo}
                   alt="Portal logo"
@@ -129,14 +147,18 @@ export function Header({ showProfile = false }: { showProfile?: boolean }) {
                   w="auto"
                   fit="contain"
                 />
-                <Stack gap={0} align="flex-end">
+                <Flex
+                  direction="column"
+                  gap={0}
+                  align={{ base: 'flex-start', md: 'flex-end' }}
+                >
                   <Text fw={700} className="site-header__portal">
                     Private Schools &amp; Hostel Portal
                   </Text>
                   <Text size="xs" c="dimmed">
                     Recognition · Establishment · NOC
                   </Text>
-                </Stack>
+                </Flex>
               </Group>
             )}
           </Group>
