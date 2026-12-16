@@ -150,7 +150,7 @@ export function Signup() {
       </Box>
 
       {/* Body */}
-      <Box component="section" className="signup-body" pb={{base: 30 , lg: 48}}>
+      <Box component="section" className="signup-body" pb={{base: 32, lg: 48}}>
         <SiteContainer>
           <Grid align="flex-start">
             {/* Left: what we'll ask */}
