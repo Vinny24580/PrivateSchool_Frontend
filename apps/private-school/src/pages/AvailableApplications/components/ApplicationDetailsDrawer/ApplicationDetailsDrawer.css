@@ -1,5 +1,3 @@
-/* Drawer panel: full height, header on top, content scrolls, footer pinned.
-   The extra .mantine-Drawer-* class makes these win over Mantine's defaults. */
 .details-drawer.mantine-Drawer-content {
   display: flex;
   flex-direction: column;
@@ -68,7 +66,7 @@
 }
 .details-drawer__badge.mantine-Badge-root {
   background: var(--mantine-color-yellow-0);
-  color: var(--mantine-color-yellow-9);
+  color: var(--mantine-color-yellow-8);
   font-weight: 600;
 }
 

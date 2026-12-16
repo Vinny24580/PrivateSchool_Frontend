@@ -1,0 +1,98 @@
+/* ==========================================================
+   Application form layout: BEM naming (block__element--modifier)
+   Shared by Form-I, Form-II, NOC and Review.
+   Layout and spacing come from Mantine; this file holds colours,
+   borders and the few custom pieces only.
+   ========================================================== */
+
+.app-form {
+  background: var(--p-bg);
+}
+
+/* ---------- Hero ---------- */
+.app-form__hero {
+  background: linear-gradient(135deg, var(--p-navy-dark) 0%, #1a4a8f 100%);
+  color: var(--p-white);
+}
+.app-form__crumbs,
+.app-form__crumb {
+  color: var(--p-white);
+}
+.app-form__crumb--current {
+  color: var(--mantine-color-yellow-4);
+}
+.app-form__title {
+  color: var(--p-white);
+  font-weight: 700;
+}
+.app-form__note {
+  color: var(--mantine-color-blue-1);
+}
+.app-form__hero-btn.mantine-Button-root {
+  background: var(--p-navy-dark);
+  color: var(--p-white);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+/* ---------- Body (cards overlap the hero) ---------- */
+.app-form__body {
+  margin-top: -48px;
+  padding-bottom: 48px;
+}
+.app-form__card {
+  background: var(--p-white);
+}
+
+/* ---------- Progress + steps ---------- */
+.app-form__sidebar {
+  position: sticky;
+  top: 16px;
+}
+.app-form__progress {
+  color: var(--p-navy);
+}
+.app-form__bar {
+  background: var(--mantine-color-gray-2);
+}
+.app-form__bar .mantine-Progress-section {
+  background: var(--p-amber);
+}
+.app-form__step {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--mantine-radius-md);
+  color: var(--mantine-color-gray-7);
+}
+.app-form__step:hover {
+  background: var(--p-bg);
+}
+.app-form__step--active {
+  background: var(--mantine-color-blue-0);
+  color: var(--p-navy);
+}
+.app-form__step-no.mantine-ThemeIcon-root {
+  background: var(--mantine-color-gray-1);
+  color: var(--mantine-color-gray-7);
+}
+.app-form__step--active .app-form__step-no.mantine-ThemeIcon-root {
+  background: var(--p-navy);
+  color: var(--p-white);
+}
+
+/* ---------- Actions ---------- */
+.app-form__actions {
+  background: var(--p-bg);
+  border-top: 1px solid var(--p-border);
+  border-radius: 0 0 var(--mantine-radius-lg) var(--mantine-radius-lg);
+}
+.app-form__back.mantine-Button-root {
+  background: var(--p-white);
+  border-color: var(--p-border);
+  color: var(--mantine-color-gray-7);
+  font-weight: 600;
+}
+.app-form__reset.mantine-Button-root {
+  background: var(--mantine-color-blue-1);
+  color: var(--p-navy);
+  font-weight: 600;
+}

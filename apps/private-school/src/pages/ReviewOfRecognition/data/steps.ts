@@ -1,4 +1,4 @@
-import type { FormStep } from '../../../shared/types/formStep';
+import type { FormStep } from '../../../common/types/formStep';
 
 /* Steps shown in the left progress panel of Review of Recognition.
    TODO: replace with the real step list once the design is available. */
