@@ -1,0 +1,7 @@
+.form-section-title__letter.mantine-ThemeIcon-root {
+  background: var(--p-navy);
+  color: var(--p-white);
+}
+.form-section-title__text {
+  color: var(--p-navy);
+}

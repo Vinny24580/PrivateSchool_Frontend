@@ -12,7 +12,6 @@ import {
   Title,
 } from '@mantine/core';
 import { IconCalendar } from '@tabler/icons-react';
-import FormSectionTitle from '../../../../shared/components/FormSectionTitle/FormSectionTitle';
 import {
   affiliatingBoards,
   applicationTypes,
@@ -27,6 +26,7 @@ import {
   yesNoOptions,
 } from '../../data/options';
 import './GeneralInformation.css';
+import FormSectionTitle from '../../../../common/components/FormSectionTitle/FormSectionTitle';
 
 /* Step 1 of Form-I: General information */
 export function GeneralInformation() {

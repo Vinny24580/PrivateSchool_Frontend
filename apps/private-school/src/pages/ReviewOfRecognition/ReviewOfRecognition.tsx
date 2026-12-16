@@ -1,6 +1,6 @@
-import ApplicationFormLayout from '../../shared/components/ApplicationFormLayout/ApplicationFormLayout';
-import StepPlaceholder from '../../shared/components/StepPlaceholder/StepPlaceholder';
-import { useFormSteps } from '../../shared/hooks/useFormSteps';
+import ApplicationFormLayout from '../../common/components/ApplicationFormLayout/ApplicationFormLayout';
+import StepPlaceholder from '../../common/components/StepPlaceholder/StepPlaceholder';
+import { useFormSteps } from '../../common/hooks/useFormSteps';
 import { steps } from './data/steps';
 
 /* ---------- Page ---------- */
@@ -15,7 +15,11 @@ export function ReviewOfRecognition() {
 
   return (
     <ApplicationFormLayout
-      breadcrumbs={['Dashboard', 'Apply New Application', 'Review of Recognition']}
+      breadcrumbs={[
+        'Dashboard',
+        'Apply New Application',
+        'Review of Recognition',
+      ]}
       title="Application for Review of Recognition"
       note="* Mandatory fields"
       steps={steps}
@@ -25,7 +29,9 @@ export function ReviewOfRecognition() {
       onReset={() => goTo(0)}
       onNext={next}
     >
-      {stepViews[activeStep.key] ?? <StepPlaceholder title={activeStep.label} />}
+      {stepViews[activeStep.key] ?? (
+        <StepPlaceholder title={activeStep.label} />
+      )}
     </ApplicationFormLayout>
   );
 }

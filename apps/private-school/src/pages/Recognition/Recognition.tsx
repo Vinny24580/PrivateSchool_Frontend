@@ -1,6 +1,6 @@
-import ApplicationFormLayout from '../../shared/components/ApplicationFormLayout/ApplicationFormLayout';
-import StepPlaceholder from '../../shared/components/StepPlaceholder/StepPlaceholder';
-import { useFormSteps } from '../../shared/hooks/useFormSteps';
+import ApplicationFormLayout from '../../common/components/ApplicationFormLayout/ApplicationFormLayout';
+import StepPlaceholder from '../../common/components/StepPlaceholder/StepPlaceholder';
+import { useFormSteps } from '../../common/hooks/useFormSteps';
 import { steps } from './data/steps';
 
 /* ---------- Page ---------- */
@@ -25,7 +25,9 @@ export function Recognition() {
       onReset={() => goTo(0)}
       onNext={next}
     >
-      {stepViews[activeStep.key] ?? <StepPlaceholder title={activeStep.label} />}
+      {stepViews[activeStep.key] ?? (
+        <StepPlaceholder title={activeStep.label} />
+      )}
     </ApplicationFormLayout>
   );
 }
