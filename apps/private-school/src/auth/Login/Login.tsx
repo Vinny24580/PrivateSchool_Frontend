@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
+  Alert,
   Anchor,
   Box,
   Button,
@@ -7,7 +8,9 @@ import {
   Divider,
   Grid,
   Group,
+  Image,
   List,
+  Loader,
   PasswordInput,
   Paper,
   PinInput,
@@ -20,6 +23,7 @@ import {
   Title,
 } from '@mantine/core';
 import {
+  IconAlertCircle,
   IconArrowLeft,
   IconBuilding,
   IconChevronRight,
@@ -39,9 +43,17 @@ import './Login.css';
 import { Link, useNavigate } from 'react-router-dom';
 import ApplicationDetailsDrawer from '../../pages/AvailableApplications/components/ApplicationDetailsDrawer/ApplicationDetailsDrawer';
 import { applicationDetails } from '../../pages/AvailableApplications/useApplicationDetails';
+import {
+  clearAuthMessages,
+  fetchCaptcha,
+  loginWithPassword,
+  sendLoginOtp,
+  verifyLoginOtp,
+} from '../../features/auth/authSlice';
+import { useAppDispatch, useAppSelector } from '../../redux/hooks';
+import { CaptchaResponse } from '../../features/auth/authTypes';
 
 /* ---------- Static data ---------- */
-
 const heroTiles = [
   { tag: 'Form-I', title: 'Establishment / Upgradation' },
   { tag: 'Form-II', title: 'Recognition of School' },
@@ -111,8 +123,21 @@ const helpItems = [
 ];
 
 /* ---------- Small shared pieces ---------- */
+interface SecurityCodeProps {
+  value: string;
+  onChange: (value: string) => void;
+  captchaData: CaptchaResponse | null;
+  loading: boolean;
+  onRefresh: () => void;
+}
 
-function SecurityCode() {
+function SecurityCode({
+  value,
+  onChange,
+  captchaData,
+  loading,
+  onRefresh,
+}: SecurityCodeProps) {
   return (
     <Stack gap={4}>
       <Text component="label" size="sm" fw={500}>
@@ -120,26 +145,72 @@ function SecurityCode() {
       </Text>
       <SimpleGrid cols={2} spacing="xs">
         <Group className="captcha" justify="center" gap="xs" wrap="nowrap">
-          <Text className="captcha__code" size="sm">
-            40396
-          </Text>
-          <IconRefresh size={20} className="captcha__refresh" />
+          {loading ? (
+            <Loader size="xs" />
+          ) : captchaData?.image ? (
+            <Image
+              src={captchaData.image}
+              alt="Captcha"
+              h={32}
+              fit="contain"
+            />
+          ) : (
+            <Text className="captcha__code" size="sm">
+              {captchaData?.captchaCode || '-----'}
+            </Text>
+          )}
+          <IconRefresh
+            size={20}
+            className="captcha__refresh"
+            style={{ cursor: 'pointer' }}
+            onClick={onRefresh}
+          />
         </Group>
-        <TextInput placeholder="Type code" />
+        <TextInput
+          placeholder="Type code"
+          value={value}
+          onChange={(e) => onChange(e.currentTarget.value)}
+        />
       </SimpleGrid>
     </Stack>
   );
 }
 
 /* Shown after clicking "Send OTP to registered mobile" */
-function OtpVerify({ onChangeUsername }: { onChangeUsername: () => void }) {
+interface OtpVerifyProps {
+  onChangeUsername: () => void;
+  maskedMobile: string | null;
+  otp: string;
+  onOtpChange: (value: string) => void;
+  onVerify: () => void;
+  onResend: () => void;
+  loading: boolean;
+}
+
+function OtpVerify({
+  onChangeUsername,
+  maskedMobile,
+  otp,
+  onOtpChange,
+  onVerify,
+  onResend,
+  loading,
+}: OtpVerifyProps) {
+  const [secondsLeft, setSecondsLeft] = useState(17);
+
+  useEffect(() => {
+    if (secondsLeft <= 0) return;
+    const timer = setInterval(() => {
+      setSecondsLeft((prev) => prev - 1);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [secondsLeft]);
+
   return (
     <Stack gap="md">
       <Anchor size="sm" className="otp-verify__back" onClick={onChangeUsername}>
-        <IconArrowLeft size={16} />
-        Change username
+        <IconArrowLeft size={16} /> Change username
       </Anchor>
-
       <Stack gap={4}>
         <Title order={4} className="login-card__title">
           Verify your mobile number
@@ -147,12 +218,11 @@ function OtpVerify({ onChangeUsername }: { onChangeUsername: () => void }) {
         <Text size="xs" c="dimmed">
           We&apos;ve sent a 6-digit OTP to{' '}
           <Text span fw={700} inherit>
-            +91 98••••••21
-          </Text>
+            {maskedMobile || '+91 98••••••21'}
+          </Text>{' '}
           . It is valid for 5 minutes.
         </Text>
       </Stack>
-
       <PinInput
         length={6}
         type="number"
@@ -160,21 +230,38 @@ function OtpVerify({ onChangeUsername }: { onChangeUsername: () => void }) {
         oneTimeCode
         aria-label="One time password"
         className="otp-verify__pin"
+        value={otp}
+        onChange={onOtpChange}
       />
-
-      <Button fullWidth className="btn-primary">
+      <Button
+        fullWidth
+        className="btn-primary"
+        loading={loading}
+        disabled={otp.length < 6}
+        onClick={onVerify}
+      >
         Verify &amp; sign in
       </Button>
-
-      <Text size="sm" c="dimmed" ta="center">
-        Resend OTP in 00:17
-      </Text>
-
+      {secondsLeft > 0 ? (
+        <Text size="sm" c="dimmed" ta="center">
+          Resend OTP in 00:{secondsLeft < 10 ? `0${secondsLeft}` : secondsLeft}
+        </Text>
+      ) : (
+        <Anchor
+          size="sm"
+          ta="center"
+          onClick={() => {
+            setSecondsLeft(17);
+            onResend();
+          }}
+        >
+          Resend OTP
+        </Anchor>
+      )}
       <Text size="xs" c="dimmed">
         Mobile number changed or not receiving OTP? Sign in with your password
         or contact technical support.
       </Text>
-
       {/* <Text size="xs" className="otp-verify__demo">
         Demo only: enter 123456 to see the success state.
       </Text> */}
@@ -191,21 +278,106 @@ function SiteContainer({ children }: { children: React.ReactNode }) {
 }
 
 /* ---------- Page ---------- */
-
 export function Login() {
   const navigate = useNavigate();
+  const dispatch = useAppDispatch();
+
+  const { loading, captchaLoading, captchaData, maskedMobile, error } =
+    useAppSelector((state) => state.auth);
+
   const [mode, setMode] = useState('password');
-
   const [otpSent, setOtpSent] = useState(false);
-
   const [recoveryMode, setRecoveryMode] = useState<
     'password' | 'username' | null
   >(null);
-
   const [detailsOpened, setDetailsOpened] = useState(false);
   const [detailsKey, setDetailsKey] = useState(services[0].key);
+
+  // Form states for API calls
+  const [userName, setUserName] = useState('');
+  const [password, setPassword] = useState('');
+  const [captchaInput, setCaptchaInput] = useState('');
+  const [otpInput, setOtpInput] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
+
   const activeService =
     services.find((s) => s.key === detailsKey) ?? services[0];
+
+  useEffect(() => {
+    dispatch(fetchCaptcha());
+  }, [dispatch]);
+
+  const handleRefreshCaptcha = () => {
+    setCaptchaInput('');
+    dispatch(fetchCaptcha());
+  };
+
+  const handlePasswordSignIn = async () => {
+    setFormError(null);
+    dispatch(clearAuthMessages());
+
+    if (!userName.trim() || !password.trim() || !captchaInput.trim()) {
+      setFormError('Please enter username, password, and security code.');
+      return;
+    }
+
+    const result = await dispatch(
+      loginWithPassword({
+        userName: userName.trim(),
+        password,
+        captchaTxt: captchaInput.trim(),
+        captchaId: captchaData?.captchaId || '',
+      })
+    );
+
+    if (loginWithPassword.fulfilled.match(result)) {
+      navigate('/applications');
+    } else {
+      handleRefreshCaptcha();
+    }
+  };
+
+  const handleSendOtp = async () => {
+    setFormError(null);
+    dispatch(clearAuthMessages());
+
+    if (!userName.trim() || !captchaInput.trim()) {
+      setFormError('Please enter username and security code.');
+      return;
+    }
+
+    const result = await dispatch(
+      sendLoginOtp({
+        userName: userName.trim(),
+        captchaTxt: captchaInput.trim(),
+        captchaId: captchaData?.captchaId || '',
+      })
+    );
+
+    if (sendLoginOtp.fulfilled.match(result)) {
+      setOtpSent(true);
+    } else {
+      handleRefreshCaptcha();
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    setFormError(null);
+    dispatch(clearAuthMessages());
+
+    const result = await dispatch(
+      verifyLoginOtp({
+        userName: userName.trim(),
+        otp: otpInput,
+      })
+    );
+
+    if (verifyLoginOtp.fulfilled.match(result)) {
+      navigate('/applications');
+    }
+  };
+
+  const activeError = formError || error;
 
   return (
     <Box className="login-page">
@@ -288,6 +460,17 @@ export function Login() {
                 className="login-card"
               >
                 <Stack gap="md">
+                  {activeError && (
+                    <Alert
+                      icon={<IconAlertCircle size={16} />}
+                      color="red"
+                      variant="light"
+                      p="xs"
+                    >
+                      <Text size="xs">{activeError}</Text>
+                    </Alert>
+                  )}
+
                   {recoveryMode === null ? (
                     <>
                       <Stack gap={2}>
@@ -307,6 +490,8 @@ export function Login() {
                         onChange={(value) => {
                           setMode(value);
                           setOtpSent(false);
+                          setFormError(null);
+                          dispatch(clearAuthMessages());
                         }}
                         data={[
                           { label: 'Password', value: 'password' },
@@ -316,13 +501,27 @@ export function Login() {
                       />
 
                       {mode === 'otp' && otpSent ? (
-                        <OtpVerify onChangeUsername={() => setOtpSent(false)} />
+                        <OtpVerify
+                          onChangeUsername={() => {
+                            setOtpSent(false);
+                            setOtpInput('');
+                            dispatch(clearAuthMessages());
+                          }}
+                          maskedMobile={maskedMobile}
+                          otp={otpInput}
+                          onOtpChange={setOtpInput}
+                          onVerify={handleVerifyOtp}
+                          onResend={handleSendOtp}
+                          loading={loading}
+                        />
                       ) : (
                         <>
                           <TextInput
                             label="Username"
                             placeholder="Enter username"
                             leftSection={<IconUser size={16} />}
+                            value={userName}
+                            onChange={(e) => setUserName(e.currentTarget.value)}
                           />
 
                           {mode === 'password' && (
@@ -330,19 +529,30 @@ export function Login() {
                               label="Password"
                               placeholder="Enter password"
                               leftSection={<IconLock size={16} />}
+                              value={password}
+                              onChange={(e) =>
+                                setPassword(e.currentTarget.value)
+                              }
                             />
                           )}
 
-                          <SecurityCode />
+                          <SecurityCode
+                            value={captchaInput}
+                            onChange={setCaptchaInput}
+                            captchaData={captchaData}
+                            loading={captchaLoading}
+                            onRefresh={handleRefreshCaptcha}
+                          />
 
                           <Button
                             fullWidth
                             // size="md"
                             className="btn-primary"
+                            loading={loading}
                             onClick={
                               mode === 'otp'
-                                ? () => setOtpSent(true)
-                                : () => navigate('/applications')
+                                ? handleSendOtp
+                                : handlePasswordSignIn
                             }
                           >
                             {mode === 'password'
@@ -457,7 +667,11 @@ export function Login() {
             </Text>
           </Stack>
 
-          <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="md" mt={{base: 18, lg: 24}}>
+          <SimpleGrid
+            cols={{ base: 1, sm: 2, lg: 4 }}
+            spacing="md"
+            mt={{ base: 18, lg: 24 }}
+          >
             {services.map((s) => (
               <Paper
                 key={s.key}
@@ -507,7 +721,7 @@ export function Login() {
       </Box>
 
       {/* Useful links + help */}
-      <Box component="section" pb={{base: 32, lg: 48}}>
+      <Box component="section" pb={{ base: 32, lg: 48 }}>
         <SiteContainer>
           <Grid>
             <Grid.Col span={{ base: 12, md: 7 }}>
