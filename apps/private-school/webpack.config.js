@@ -3,14 +3,36 @@ const { NxAppWebpackPlugin } = require('@nx/webpack/app-plugin');
 const { NxReactWebpackPlugin } = require('@nx/react/webpack-plugin');
 const { join } = require('path');
 const webpack = require('webpack');
+const dotenv = require('dotenv');
 
 const isProduction = process.env.NODE_ENV === 'production';
 
-// Load API URL from environment
-const apiBaseUrl = process.env.API_BASE_URL || 'http://localhost:5000/api';
+// Load environment file from apps/private-school
+const envFile = isProduction
+  ? '.env.production'
+  : '.env.development';
+
+const envPath = join(__dirname, envFile);
+
+const envResult = dotenv.config({ path: envPath });
+
+if (envResult.error) {
+  throw new Error(`Environment file not found: ${envPath}`);
+}
+
+// Read environment variables
+const apiBaseUrl = process.env.API_BASE_URL;
+const appBaseUrl = process.env.APP_BASE_URL || '';
+
+if (!apiBaseUrl) {
+  throw new Error('API_BASE_URL is missing in ' + envFile);
+}
+
 console.log('BUILD ENV:', process.env.NODE_ENV);
-console.log('ENV FILE:', isProduction ? '.env.production' : '.env.development');
+console.log('ENV FILE:', envFile);
 console.log('BUILD API URL:', apiBaseUrl);
+console.log('BUILD APP URL:', appBaseUrl);
+
 module.exports = {
   output: {
     path: join(__dirname, 'dist/private-school'),
@@ -45,6 +67,7 @@ module.exports = {
 
     new webpack.DefinePlugin({
       'process.env.API_BASE_URL': JSON.stringify(apiBaseUrl),
+      'process.env.APP_BASE_URL': JSON.stringify(appBaseUrl),
     }),
 
     new webpack.NormalModuleReplacementPlugin(

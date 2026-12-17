@@ -1,6 +1,6 @@
 
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
-import apiInstance from '../../services/api';
+import { apiInstance } from '../../services/api';
 
 interface LoginPayload {
   email: string;
