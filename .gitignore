@@ -4,7 +4,9 @@
 dist
 tmp
 out-tsc
-
+.env
+.env.*
+!.env.example
 # dependencies
 node_modules
 
