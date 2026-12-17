@@ -16,6 +16,7 @@ import {
 import { Link } from 'react-router-dom';
 import type { FormStep } from '../../types/formStep';
 import './ApplicationFormLayout.css';
+import '../../styles/form-step.css';
 
 /* ---------- Small shared pieces ---------- */
 

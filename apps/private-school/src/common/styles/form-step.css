@@ -1,0 +1,20 @@
+/* Step heading and section headings */
+.form-step__title {
+  color: var(--p-navy);
+}
+
+/* Selectable cards, e.g. Arts / Commerce / Science */
+.form-step__choice {
+  width: auto;
+  flex: 0 0 auto;
+  padding: 8px 14px;
+  border: 1px solid var(--p-border);
+  border-radius: var(--mantine-radius-md);
+}
+
+/* Grey box that groups related fields, e.g. the curriculum selects */
+.form-step__panel {
+  padding: 16px;
+  background: var(--p-bg);
+  border-radius: var(--mantine-radius-md);
+}

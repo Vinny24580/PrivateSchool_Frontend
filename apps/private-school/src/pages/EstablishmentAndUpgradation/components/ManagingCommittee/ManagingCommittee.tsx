@@ -14,13 +14,13 @@ import { yesNoOptions, schemes } from '../../data/options';
 import './ManagingCommittee.css';
 import { DatePickerInput } from '@mantine/dates';
 
-/* Step 1 of Form-I: General information */
+/* Step 2 of Form-I: Managing Committee */
 export function ManagingCommittee() {
   return (
     <Stack gap="lg">
       {/* Heading */}
       <Stack gap={2}>
-        <Title fz={{ base: 18, lg: 22 }} className="general-info__title">
+        <Title fz={{ base: 18, lg: 22 }} className="form-step__title">
           Managing Committee
         </Title>
         <Text size="sm" c="dimmed">
@@ -33,7 +33,7 @@ export function ManagingCommittee() {
       </SimpleGrid>
 
       <Stack gap={6}>
-        <Title fz={{ base: 16, lg: 18 }} className="general-info__title">
+        <Title fz={{ base: 16, lg: 18 }} className="form-step__title">
           Registration Details
         </Title>
         <Divider />

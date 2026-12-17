@@ -35,7 +35,7 @@ export function GeneralInformation() {
     <Stack gap="lg">
       {/* Heading */}
       <Stack gap={2}>
-        <Title fz={{ base: 18, lg: 22 }} className="general-info__title">
+        <Title fz={{ base: 18, lg: 22 }} className="form-step__title">
           General Information
         </Title>
         <Text size="sm" c="dimmed">
@@ -59,7 +59,7 @@ export function GeneralInformation() {
       </SimpleGrid>
 
       <Stack gap={6}>
-        <Title fz={{ base: 16, lg: 18 }} className="general-info__title">
+        <Title fz={{ base: 16, lg: 18 }} className="form-step__title">
           Details of proposed school
         </Title>
         <Divider />
@@ -105,7 +105,7 @@ export function GeneralInformation() {
               <Radio.Card
                 key={stream}
                 value={stream.toLowerCase()}
-                className="general-info__choice"
+                className="form-step__choice"
               >
                 <Group gap="xs" wrap="nowrap">
                   <Radio.Indicator iconColor="white" color="blue.9" />
@@ -200,7 +200,7 @@ export function GeneralInformation() {
           />
         </SimpleGrid>
 
-        <Box className="general-info__curriculum">
+        <Box className="form-step__panel">
           <Stack gap="sm">
             <Text size="sm" fw={600}>
               Curriculum{' '}
