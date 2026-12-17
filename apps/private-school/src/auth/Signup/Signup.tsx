@@ -1,8 +1,9 @@
+import { useState } from 'react';
 import {
   Accordion,
+  Alert,
   Anchor,
   Box,
-  Breadcrumbs,
   Button,
   Container,
   Divider,
@@ -19,14 +20,23 @@ import {
   Title,
 } from '@mantine/core';
 import {
+  IconAlertCircle,
   IconArrowLeft,
   IconBuilding,
+  IconCheck,
   IconMapPin,
   IconPhone,
   IconUser,
 } from '@tabler/icons-react';
 import './Signup.css';
 import { Link } from 'react-router-dom';
+import {
+  checkUserDuplicate,
+  clearAuthMessages,
+  registerSchoolUser,
+  resetDuplicateStatus,
+} from '../../features/auth/authSlice';
+import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 
 /* ---------- Static data ---------- */
 
@@ -101,18 +111,29 @@ function MobileInput({
   label,
   placeholder,
   withAsterisk,
+  value,
+  onChange,
+  onBlur,
 }: {
   label: string;
   placeholder: string;
   withAsterisk?: boolean;
+  value: string;
+  onChange: (value: string) => void;
+  onBlur?: () => void;
 }) {
   return (
-    <TextInput className='signup-form__pre'
+    <TextInput
+      className="signup-form__pre"
       label={label}
       placeholder={placeholder}
       withAsterisk={withAsterisk}
       leftSectionWidth={50}
       leftSection={<span className="signup-form__prefix">+91</span>}
+      maxLength={10}
+      value={value}
+      onChange={(e) => onChange(e.currentTarget.value.replace(/\D/g, ''))}
+      onBlur={onBlur}
     />
   );
 }
@@ -120,6 +141,133 @@ function MobileInput({
 /* ---------- Page ---------- */
 
 export function Signup() {
+  const dispatch = useAppDispatch();
+  const {
+    loading,
+    duplicateCheckLoading,
+    isDuplicateUser,
+    duplicateMessage,
+    error,
+    successMessage,
+  } = useAppSelector((state) => state.auth);
+
+  // Form states
+  const [firstName, setFirstName] = useState('');
+  const [middleName, setMiddleName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [primaryMobile, setPrimaryMobile] = useState('');
+  const [secondaryMobile, setSecondaryMobile] = useState('');
+  const [emailId, setEmailId] = useState('');
+  const [addressLine1, setAddressLine1] = useState('');
+  const [addressLine2, setAddressLine2] = useState('');
+  const [addressLine3, setAddressLine3] = useState('');
+  const [district, setDistrict] = useState<string | null>(null);
+  const [existingCategory, setExistingCategory] = useState<string>('no');
+  const [formError, setFormError] = useState<string | null>(null);
+
+  // Check duplicate on Primary Mobile or Email blur
+  const handleDuplicateCheck = () => {
+    if (primaryMobile.length === 10 || emailId.trim()) {
+      dispatch(resetDuplicateStatus());
+      dispatch(
+        checkUserDuplicate({
+          primaryMobile:
+            primaryMobile.length === 10 ? primaryMobile : undefined,
+          emailId: emailId.trim() || undefined,
+        })
+      );
+    }
+  };
+
+  // Register Submit Handler
+  const handleRegister = async () => {
+    setFormError(null);
+    dispatch(clearAuthMessages());
+
+    if (!firstName.trim() || !lastName.trim()) {
+      setFormError('Please enter First name and Last name.');
+      return;
+    }
+
+    if (primaryMobile.length !== 10) {
+      setFormError('Please enter a valid 10-digit Primary mobile number.');
+      return;
+    }
+
+    if (!emailId.trim() || !emailId.includes('@')) {
+      setFormError('Please enter a valid Email ID.');
+      return;
+    }
+
+    if (!addressLine1.trim() || !district) {
+      setFormError('Please enter Address line 1 and select a District.');
+      return;
+    }
+
+    // Check duplicate before submitting
+    const dupCheckResult = await dispatch(
+      checkUserDuplicate({
+        primaryMobile,
+        emailId: emailId.trim(),
+      })
+    );
+
+    if (checkUserDuplicate.fulfilled.match(dupCheckResult)) {
+      const respData = dupCheckResult.payload?.responseData as
+        | { isDuplicate?: boolean }
+        | boolean
+        | undefined;
+      const isDup =
+        typeof respData === 'boolean'
+          ? respData
+          : Boolean(
+              respData && typeof respData === 'object' && respData.isDuplicate
+            );
+
+      if (isDup) {
+        setFormError(
+          dupCheckResult.payload?.message ||
+            'User already registered with this mobile number or email ID.'
+        );
+        return;
+      }
+    }
+
+    const result = await dispatch(
+      registerSchoolUser({
+        firstName: firstName.trim(),
+        middleName: middleName.trim(),
+        lastName: lastName.trim(),
+        primaryMobile,
+        secondaryMobile: secondaryMobile.trim(),
+        emailId: emailId.trim(),
+        addressLine1: addressLine1.trim(),
+        addressLine2: addressLine2.trim(),
+        addressLine3: addressLine3.trim(),
+        country: 'India',
+        state: 'Haryana',
+        district,
+        isExistingSchool: existingCategory === 'yes',
+      })
+    );
+
+    if (registerSchoolUser.fulfilled.match(result)) {
+      setFirstName('');
+      setMiddleName('');
+      setLastName('');
+      setPrimaryMobile('');
+      setSecondaryMobile('');
+      setEmailId('');
+      setAddressLine1('');
+      setAddressLine2('');
+      setAddressLine3('');
+      setDistrict(null);
+      setExistingCategory('no');
+    }
+  };
+
+  const activeError = formError || duplicateMessage || error;
+
   return (
     <Box className="signup-page">
       {/* Hero */}
@@ -135,10 +283,11 @@ export function Signup() {
             <Text size="xs" className="signup-hero__current">
               New registration
             </Text>
-            <Title 
-            // order={2} 
-            fz={{ base: 20, lg: 24 }}
-            className="signup-hero__heading">
+            <Title
+              // order={2}
+              fz={{ base: 20, lg: 24 }}
+              className="signup-hero__heading"
+            >
               Register your school
             </Title>
             <Text size="sm" className="signup-hero__lead">
@@ -150,11 +299,15 @@ export function Signup() {
       </Box>
 
       {/* Body */}
-      <Box component="section" className="signup-body" pb={{base: 32, lg: 48}}>
+      <Box
+        component="section"
+        className="signup-body"
+        pb={{ base: 32, lg: 48 }}
+      >
         <SiteContainer>
           <Grid align="flex-start">
             {/* Left: what we'll ask */}
-            <Grid.Col span={{ base: 12, md: 3 }} visibleFrom='md'>
+            <Grid.Col span={{ base: 12, md: 3 }} visibleFrom="md">
               <Paper radius="md" shadow="md" p="lg" className="signup-card">
                 <Stack gap="md">
                   <Title order={5} className="signup-card__title">
@@ -189,7 +342,10 @@ export function Signup() {
                   // py="md"
                   py={{ base: 'sm', md: 'md' }}
                 >
-                  <Title fz={{ base: 18, lg: 20 }} className="signup-card__title">
+                  <Title
+                    fz={{ base: 18, lg: 20 }}
+                    className="signup-card__title"
+                  >
                     New registration
                   </Title>
                   <Text size="xs" c="dimmed">
@@ -202,6 +358,29 @@ export function Signup() {
 
                 <Divider />
 
+                {(activeError || successMessage) && (
+                  <Box px={{ base: 'sm', md: 'lg' }} pt="md">
+                    {activeError && (
+                      <Alert
+                        icon={<IconAlertCircle size={16} />}
+                        color="red"
+                        variant="light"
+                      >
+                        {activeError}
+                      </Alert>
+                    )}
+                    {successMessage && (
+                      <Alert
+                        icon={<IconCheck size={16} />}
+                        color="green"
+                        variant="light"
+                      >
+                        {successMessage}
+                      </Alert>
+                    )}
+                  </Box>
+                )}
+
                 <FormSection
                   icon={<IconUser size={18} />}
                   title="Personal Details"
@@ -212,12 +391,21 @@ export function Signup() {
                       placeholder="First name"
                       withAsterisk
                       // radius={'md'}
+                      value={firstName}
+                      onChange={(e) => setFirstName(e.currentTarget.value)}
                     />
-                    <TextInput label="Middle name" placeholder="Middle name" />
+                    <TextInput
+                      label="Middle name"
+                      placeholder="Middle name"
+                      value={middleName}
+                      onChange={(e) => setMiddleName(e.currentTarget.value)}
+                    />
                     <TextInput
                       label="Last name"
                       placeholder="Last name"
                       withAsterisk
+                      value={lastName}
+                      onChange={(e) => setLastName(e.currentTarget.value)}
                     />
                   </SimpleGrid>
                 </FormSection>
@@ -233,15 +421,23 @@ export function Signup() {
                       label="Primary mobile"
                       placeholder="10-digit number"
                       withAsterisk
+                      value={primaryMobile}
+                      onChange={setPrimaryMobile}
+                      onBlur={handleDuplicateCheck}
                     />
                     <MobileInput
                       label="Secondary mobile"
                       placeholder="Optional"
+                      value={secondaryMobile}
+                      onChange={setSecondaryMobile}
                     />
                     <TextInput
                       label="Email ID"
                       placeholder="name@example.com"
                       withAsterisk
+                      value={emailId}
+                      onChange={(e) => setEmailId(e.currentTarget.value)}
+                      onBlur={handleDuplicateCheck}
                     />
                   </SimpleGrid>
                 </FormSection>
@@ -254,19 +450,35 @@ export function Signup() {
                       label="Address line 1"
                       placeholder="House / building, street"
                       withAsterisk
+                      value={addressLine1}
+                      onChange={(e) => setAddressLine1(e.currentTarget.value)}
                     />
                     <TextInput
                       label="Address line 2"
                       placeholder="Area / locality"
+                      value={addressLine2}
+                      onChange={(e) => setAddressLine2(e.currentTarget.value)}
                     />
-                    <TextInput label="Address line 3" placeholder="Landmark" />
+                    <TextInput
+                      label="Address line 3"
+                      placeholder="Landmark"
+                      value={addressLine3}
+                      onChange={(e) => setAddressLine3(e.currentTarget.value)}
+                    />
                     <TextInput label="Country" defaultValue="India" disabled />
-                    <TextInput label="State" placeholder="[State]" disabled />
+                    <TextInput
+                      label="State"
+                      defaultValue="Haryana"
+                      placeholder="Haryana"
+                      disabled
+                    />
                     <Select
                       label="District"
                       placeholder="Select district"
                       data={districts}
                       withAsterisk
+                      value={district}
+                      onChange={setDistrict}
                     />
                   </SimpleGrid>
                 </FormSection>
@@ -277,7 +489,10 @@ export function Signup() {
                   icon={<IconBuilding size={18} />}
                   title="Does your school fall in the existing school category?"
                 >
-                  <Radio.Group defaultValue="no" >
+                  <Radio.Group
+                    value={existingCategory}
+                    onChange={setExistingCategory}
+                  >
                     {/* <Group gap="sm">
                       <Radio.Card value="yes" className="signup-choice" >
                         <Group gap="xs" wrap="nowrap">
@@ -336,7 +551,13 @@ export function Signup() {
                     <IconArrowLeft size={16} />
                     Already registered? Sign in
                   </Anchor>
-                  <Button size="md" className="btn-primary">
+                  <Button
+                    size="md"
+                    className="btn-primary"
+                    loading={loading || duplicateCheckLoading}
+                    disabled={Boolean(isDuplicateUser)}
+                    onClick={handleRegister}
+                  >
                     Register
                   </Button>
                 </Group>
