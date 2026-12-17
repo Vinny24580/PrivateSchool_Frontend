@@ -86,6 +86,13 @@ export function GeneralInformation() {
             data={stages}
             withAsterisk
           />
+          <DatePickerInput
+            label="Order Date"
+            placeholder="Select Date"
+            valueFormat="DD/MM/YYYY"
+            rightSection={<IconCalendar size={16} />}
+            withAsterisk
+          />
         </SimpleGrid>
 
         <Radio.Group
@@ -123,8 +130,7 @@ export function GeneralInformation() {
           </Text>
         </Stack>
 
-        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
-          {/* Swap for DateInput from @mantine/dates when you add that package */}
+        {/* <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
           <DatePickerInput
             label="Order Date"
             placeholder="Select Date"
@@ -132,7 +138,7 @@ export function GeneralInformation() {
             rightSection={<IconCalendar size={16} />}
             withAsterisk
           />
-        </SimpleGrid>
+        </SimpleGrid> */}
       </Stack>
 
       {/* B. Location details */}

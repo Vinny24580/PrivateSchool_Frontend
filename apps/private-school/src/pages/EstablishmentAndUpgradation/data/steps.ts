@@ -3,7 +3,7 @@ import type { FormStep } from '../../../common/types/formStep';
 /* Steps shown in the left progress panel of Form-I */
 export const steps: FormStep[] = [
   { key: 'general', label: 'General information' },
-  { key: 'managing-committee', label: 'Managing committee' },
+  { key: 'managing-committee', label: 'Managing Committee' },
   { key: 'committee-members', label: 'Committee members' },
   { key: 'land-details', label: 'Land details' },
   { key: 'building-details', label: 'Building details' },

@@ -2,6 +2,7 @@ import ApplicationFormLayout from '../../common/components/ApplicationFormLayout
 import StepPlaceholder from '../../common/components/StepPlaceholder/StepPlaceholder';
 import { useFormSteps } from '../../common/hooks/useFormSteps';
 import GeneralInformation from './components/GeneralInformation/GeneralInformation';
+import ManagingCommittee from './components/ManagingCommittee/ManagingCommittee';
 import { steps } from './data/steps';
 
 /* ---------- Page ---------- */
@@ -9,10 +10,12 @@ import { steps } from './data/steps';
 export function EstablishmentAndUpgradation() {
   const { activeIndex, goTo, next, progress } = useFormSteps(steps.length);
   const activeStep = steps[activeIndex];
+  
 
   /* Add each step here as you build it, keyed by the key in data/steps.ts */
   const stepViews: Record<string, React.ReactNode> = {
     general: <GeneralInformation />,
+    'managing-committee': <ManagingCommittee />
   };
 
   return (
