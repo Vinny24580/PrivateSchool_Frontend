@@ -1,85 +1,140 @@
 import {
+  ActionIcon,
+  Button,
   Divider,
   NumberInput,
-  Select,
-  SimpleGrid,
   Stack,
+  Table,
   Text,
-  Textarea,
   TextInput,
   Title,
 } from '@mantine/core';
-import { IconCalendar } from '@tabler/icons-react';
-import { yesNoOptions, schemes } from '../../data/options';
-import './ManagingCommittee.css';
-import { DatePickerInput } from '@mantine/dates';
+import { IconCircleMinus, IconPlus } from '@tabler/icons-react';
+import { useCommitteeMembers } from '../../hooks/useCommitteeMembers';
 
-/* Step 2 of Form-I: Managing Committee */
-export function ManagingCommittee() {
+/* Column headings of the members table (all fields are mandatory) */
+const columns = ['Name', 'Age', 'Qualification', 'Profession', 'Designation'];
+
+/* Step 3 of Form-I: Committee members */
+export function CommitteeMembers() {
+  const { members, draft, setField, addMember, removeMember } =
+    useCommitteeMembers();
+
   return (
     <Stack gap="lg">
       {/* Heading */}
       <Stack gap={2}>
         <Title fz={{ base: 18, lg: 22 }} className="form-step__title">
-          Managing Committee
+          Committee Members
         </Title>
         <Text size="sm" c="dimmed">
-          Details of Authority to run the school (Refer to Rule-29)
+          List of Members in Managing Committee
         </Text>
       </Stack>
 
-      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
-        <TextInput label="School Name" placeholder="School Name" withAsterisk />
-      </SimpleGrid>
+      <Table.ScrollContainer minWidth={760}>
+        <Table verticalSpacing="sm" withTableBorder>
+          <Table.Thead>
+            <Table.Tr>
+              {columns.map((column) => (
+                <Table.Th key={column}>
+                  {column}{' '}
+                  <Text span c="red" inherit>
+                    *
+                  </Text>
+                </Table.Th>
+              ))}
+              <Table.Th w={120} />
+            </Table.Tr>
+          </Table.Thead>
 
-      <Stack gap={6}>
-        <Title fz={{ base: 16, lg: 18 }} className="form-step__title">
-          Registration Details
-        </Title>
-        <Divider />
-      </Stack>
+          <Table.Tbody>
+            {/* Added members */}
+            {members.map((member) => (
+              <Table.Tr key={member.id}>
+                <Table.Td>{member.name}</Table.Td>
+                <Table.Td>{member.age}</Table.Td>
+                <Table.Td>{member.qualification}</Table.Td>
+                <Table.Td>{member.profession}</Table.Td>
+                <Table.Td>{member.designation}</Table.Td>
+                <Table.Td>
+                  <Button
+                    variant="subtle"
+                    color="red"
+                    size="compact-sm"
+                    leftSection={<IconCircleMinus size={16} />}
+                    onClick={() => removeMember(member.id)}
+                  >
+                    Remove
+                  </Button>
+                </Table.Td>
+              </Table.Tr>
+            ))}
 
-      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
-        <Select
-          label="Scheme of management (Under Rule-31)"
-          placeholder="Select scheme"
-          data={schemes}
-          withAsterisk
-        />
-        <TextInput label="Registration No." placeholder="Registration No." />
-        <DatePickerInput
-          label="Registration Date"
-          placeholder="Select Date"
-          valueFormat="DD/MM/YYYY"
-          rightSection={<IconCalendar size={16} />}
-          withAsterisk
-        />
-        <TextInput
-          label="Registration Authority"
-          placeholder="Registration Authority"
-        />
-        <Select
-          label="Composition of Managing Committee"
-          placeholder="Select"
-          data={yesNoOptions}
-          withAsterisk
-        />
-        <NumberInput label="No. of members" defaultValue={0} withAsterisk />
-        <Select
-          label="Whether Individual/Society/Trust is running anywhere else?"
-          placeholder="Select"
-          data={yesNoOptions}
-          withAsterisk
-        />
-      </SimpleGrid>
-      <Textarea
-        label="If yes, give details"
-        //   description="Input description"
-        placeholder="Type here"
-        //   withAsterisk
-      />
+            {/* Entry row */}
+            <Table.Tr>
+              <Table.Td>
+                <TextInput
+                  aria-label="Name"
+                  placeholder="Name"
+                  value={draft.name}
+                  onChange={(e) => setField('name', e.currentTarget.value)}
+                />
+              </Table.Td>
+              <Table.Td>
+                <NumberInput
+                  aria-label="Age"
+                  placeholder="Age"
+                  hideControls
+                  value={draft.age}
+                  onChange={(value) => setField('age', value)}
+                />
+              </Table.Td>
+              <Table.Td>
+                <TextInput
+                  aria-label="Qualification"
+                  placeholder="Qualification"
+                  value={draft.qualification}
+                  onChange={(e) =>
+                    setField('qualification', e.currentTarget.value)
+                  }
+                />
+              </Table.Td>
+              <Table.Td>
+                <TextInput
+                  aria-label="Profession"
+                  placeholder="Profession"
+                  value={draft.profession}
+                  onChange={(e) => setField('profession', e.currentTarget.value)}
+                />
+              </Table.Td>
+              <Table.Td>
+                <TextInput
+                  aria-label="Designation"
+                  placeholder="Designation"
+                  value={draft.designation}
+                  onChange={(e) =>
+                    setField('designation', e.currentTarget.value)
+                  }
+                />
+              </Table.Td>
+              <Table.Td>
+                <ActionIcon
+                  variant="subtle"
+                  color="green"
+                  size="lg"
+                  aria-label="Add member"
+                  onClick={addMember}
+                >
+                  <IconPlus size={20} />
+                </ActionIcon>
+              </Table.Td>
+            </Table.Tr>
+          </Table.Tbody>
+        </Table>
+      </Table.ScrollContainer>
     </Stack>
   );
 }
 
-export default ManagingCommittee;
+export default CommitteeMembers;
