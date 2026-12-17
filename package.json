@@ -3,18 +3,25 @@
   "version": "0.0.0",
   "license": "MIT",
   "scripts": {
-    "start": "nx serve private-school"
+    "start": "NODE_ENV=development nx serve private-school",
+    "build": "NODE_ENV=production nx build private-school --configuration=production",
+    "build:dev": "NODE_ENV=development nx build private-school",
+    "build:prod": "NODE_ENV=production nx build private-school --configuration=production"
   },
   "private": true,
   "dependencies": {
     "@mantine/core": "^9.9.0",
     "@mantine/dates": "^9.9.1",
     "@mantine/hooks": "^9.9.0",
+    "@reduxjs/toolkit": "^2.16.0",
     "@tabler/icons-react": "^3.56.0",
+    "axios": "^1.22.0",
     "dayjs": "^1.11.23",
+    "dotenv": "^16.4.7",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-router-dom": "6.29.0"
+    "react-redux": "^9.3.1",
+    "react-router-dom": "^6.29.0"
   },
   "devDependencies": {
     "@babel/core": "^7.14.5",
