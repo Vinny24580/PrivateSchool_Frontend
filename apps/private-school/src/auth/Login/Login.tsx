@@ -457,7 +457,7 @@ export function Login() {
             </Text>
           </Stack>
 
-          <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="md" mt={32}>
+          <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="md" mt={{base: 18, lg: 24}}>
             {services.map((s) => (
               <Paper
                 key={s.key}
@@ -507,7 +507,7 @@ export function Login() {
       </Box>
 
       {/* Useful links + help */}
-      <Box component="section" pb={48}>
+      <Box component="section" pb={{base: 32, lg: 48}}>
         <SiteContainer>
           <Grid>
             <Grid.Col span={{ base: 12, md: 7 }}>

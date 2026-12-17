@@ -12,7 +12,7 @@ export function FormSectionTitle({
   return (
     <Group gap="xs" wrap="nowrap">
       <ThemeIcon size={24} radius="sm" className="form-section-title__letter">
-        <Text size="xs" fw={700} inherit>
+        <Text size="xs" fw={600} inherit>
           {letter}
         </Text>
       </ThemeIcon>

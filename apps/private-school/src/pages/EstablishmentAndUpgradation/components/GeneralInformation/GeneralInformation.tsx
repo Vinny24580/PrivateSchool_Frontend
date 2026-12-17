@@ -27,14 +27,15 @@ import {
 } from '../../data/options';
 import './GeneralInformation.css';
 import FormSectionTitle from '../../../../common/components/FormSectionTitle/FormSectionTitle';
+import { DatePickerInput } from '@mantine/dates';
 
 /* Step 1 of Form-I: General information */
 export function GeneralInformation() {
   return (
-    <Stack gap="xl">
+    <Stack gap="lg">
       {/* Heading */}
       <Stack gap={2}>
-        <Title order={3} className="general-info__title">
+        <Title fz={{ base: 18, lg: 22 }} className="general-info__title">
           General Information
         </Title>
         <Text size="sm" c="dimmed">
@@ -42,7 +43,7 @@ export function GeneralInformation() {
         </Text>
       </Stack>
 
-      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
         <Select
           label="Application Type"
           placeholder="Select Application Type"
@@ -57,8 +58,8 @@ export function GeneralInformation() {
         />
       </SimpleGrid>
 
-      <Stack gap="xs">
-        <Title order={5} className="general-info__title">
+      <Stack gap={6}>
+        <Title fz={{ base: 16, lg: 18 }} className="general-info__title">
           Details of proposed school
         </Title>
         <Divider />
@@ -67,8 +68,12 @@ export function GeneralInformation() {
       {/* A. General */}
       <Stack gap="md">
         <FormSectionTitle letter="A" title="General" />
-        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
-          <TextInput label="School Name" placeholder="School Name" withAsterisk />
+        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+          <TextInput
+            label="School Name"
+            placeholder="School Name"
+            withAsterisk
+          />
           <Select
             label="Stage for which permission / upgradation is applied"
             placeholder="Select Stage"
@@ -88,7 +93,7 @@ export function GeneralInformation() {
           withAsterisk
           defaultValue="commerce"
         >
-          <Group gap="sm" mt={6}>
+          <Group gap="xs" mt={6}>
             {['Arts', 'Commerce', 'Science'].map((stream) => (
               <Radio.Card
                 key={stream}
@@ -96,7 +101,7 @@ export function GeneralInformation() {
                 className="general-info__choice"
               >
                 <Group gap="xs" wrap="nowrap">
-                  <Radio.Indicator />
+                  <Radio.Indicator iconColor="white" color="blue.9" />
                   <Text size="sm">{stream}</Text>
                 </Group>
               </Radio.Card>
@@ -118,22 +123,22 @@ export function GeneralInformation() {
           </Text>
         </Stack>
 
-        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
           {/* Swap for DateInput from @mantine/dates when you add that package */}
-          <TextInput
+          <DatePickerInput
             label="Order Date"
             placeholder="Select Date"
+            valueFormat="DD/MM/YYYY"
             rightSection={<IconCalendar size={16} />}
             withAsterisk
           />
-          <TextInput label="Order No." placeholder="Order No." withAsterisk />
         </SimpleGrid>
       </Stack>
 
       {/* B. Location details */}
       <Stack gap="md">
-        <FormSectionTitle letter="B" title="Location Details of School" />
-        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+        <FormSectionTitle letter="B" title="Location Details" />
+        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
           <Select
             label="Area Type"
             placeholder="Select"
@@ -169,7 +174,7 @@ export function GeneralInformation() {
       {/* C. Type of school / curriculum */}
       <Stack gap="md">
         <FormSectionTitle letter="C" title="Type of school / curriculum" />
-        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
           <Select
             label="Type of school"
             placeholder="Select"
@@ -197,9 +202,9 @@ export function GeneralInformation() {
                 *
               </Text>
             </Text>
-            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
               <Select
-                label="a) For 1st – 8th class"
+                label="For 1st – 8th class"
                 placeholder="Select"
                 data={curriculumOptions}
               />
@@ -227,7 +232,7 @@ export function GeneralInformation() {
           </Stack>
         </Box>
 
-        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
           <Select
             label="Medium of instructions"
             placeholder="Select"

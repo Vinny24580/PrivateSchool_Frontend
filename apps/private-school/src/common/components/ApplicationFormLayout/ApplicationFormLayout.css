@@ -15,7 +15,7 @@
   color: var(--p-white);
 }
 .app-form__crumbs,
-.app-form__crumb {
+.app-form__crumb, .app-form__crumbs .mantine-Breadcrumbs-separator {
   color: var(--p-white);
 }
 .app-form__crumb--current {
@@ -37,7 +37,7 @@
 /* ---------- Body (cards overlap the hero) ---------- */
 .app-form__body {
   margin-top: -48px;
-  padding-bottom: 48px;
+  /* padding-bottom: 48px; */
 }
 .app-form__card {
   background: var(--p-white);
