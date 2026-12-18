@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Accordion,
   Alert,
@@ -29,10 +29,14 @@ import {
   IconUser,
 } from '@tabler/icons-react';
 import './Signup.css';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   checkUserDuplicate,
   clearAuthMessages,
+  clearDistricts,
+  clearFieldDuplicateStatus,
+  fetchDistricts,
+  fetchStates,
   registerSchoolUser,
   resetDuplicateStatus,
 } from '../../features/auth/authSlice';
@@ -47,31 +51,7 @@ const steps = [
   'School category',
 ];
 
-/* Replace with the districts coming from your API */
-const districts = [
-  'Ambala',
-  'Bhiwani',
-  'Charkhi Dadri',
-  'Faridabad',
-  'Fatehabad',
-  'Gurugram',
-  'Hisar',
-  'Jhajjar',
-  'Jind',
-  'Kaithal',
-  'Karnal',
-  'Kurukshetra',
-  'Mahendragarh',
-  'Nuh',
-  'Palwal',
-  'Panchkula',
-  'Panipat',
-  'Rewari',
-  'Rohtak',
-  'Sirsa',
-  'Sonipat',
-  'Yamunanagar',
-];
+const DEFAULT_STATE_LGD_CODE = '6'; // Haryana
 
 /* ---------- Small shared pieces ---------- */
 
@@ -112,6 +92,7 @@ function MobileInput({
   placeholder,
   withAsterisk,
   value,
+  error,
   onChange,
   onBlur,
 }: {
@@ -119,6 +100,7 @@ function MobileInput({
   placeholder: string;
   withAsterisk?: boolean;
   value: string;
+  error?: string | null;
   onChange: (value: string) => void;
   onBlur?: () => void;
 }) {
@@ -132,6 +114,7 @@ function MobileInput({
       leftSection={<span className="signup-form__prefix">+91</span>}
       maxLength={10}
       value={value}
+      error={error || undefined}
       onChange={(e) => onChange(e.currentTarget.value.replace(/\D/g, ''))}
       onBlur={onBlur}
     />
@@ -142,40 +125,144 @@ function MobileInput({
 
 export function Signup() {
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
   const {
     loading,
     duplicateCheckLoading,
     isDuplicateUser,
     duplicateMessage,
+    isMobileDuplicate,
+    isMailDuplicate,
+    mobileDuplicateMessage,
+    mailDuplicateMessage,
     error,
     successMessage,
+    states,
+    districts,
+    statesLoading,
+    districtsLoading,
   } = useAppSelector((state) => state.auth);
 
   // Form states
   const [firstName, setFirstName] = useState('');
   const [middleName, setMiddleName] = useState('');
   const [lastName, setLastName] = useState('');
-  const [primaryMobile, setPrimaryMobile] = useState('');
-  const [secondaryMobile, setSecondaryMobile] = useState('');
+  const [mobileNo1, setMobileNo1] = useState('');
+  const [mobileNo2, setMobileNo2] = useState('');
   const [emailId, setEmailId] = useState('');
   const [addressLine1, setAddressLine1] = useState('');
   const [addressLine2, setAddressLine2] = useState('');
   const [addressLine3, setAddressLine3] = useState('');
-  const [district, setDistrict] = useState<string | null>(null);
+  const [stateLGDCode, setStateLGDCode] = useState<string | null>(
+    DEFAULT_STATE_LGD_CODE
+  );
+  const [districtLGDCode, setDistrictLGDCode] = useState<string | null>(null);
   const [existingCategory, setExistingCategory] = useState<string>('no');
   const [formError, setFormError] = useState<string | null>(null);
+  const [lastCheckedMobile, setLastCheckedMobile] = useState('');
+  const [lastCheckedMail, setLastCheckedMail] = useState('');
 
-  // Check duplicate on Primary Mobile or Email blur
-  const handleDuplicateCheck = () => {
-    if (primaryMobile.length === 10 || emailId.trim()) {
-      dispatch(resetDuplicateStatus());
-      dispatch(
+  // 1. Fetch all states on mount: GET /Common/GetStates
+  useEffect(() => {
+    dispatch(fetchStates());
+  }, [dispatch]);
+
+  // 2. Fetch districts whenever state dropdown changes: GET /Common/GetDistrict?StateLGDCode=...
+  useEffect(() => {
+    if (stateLGDCode) {
+      dispatch(fetchDistricts(Number(stateLGDCode)));
+    } else {
+      dispatch(clearDistricts());
+    }
+  }, [dispatch, stateLGDCode]);
+
+  // Map API State objects { id, name } to Mantine Select options { value, label }
+  const stateOptions = useMemo(() => {
+    return (states || []).map((item) => ({
+      value: String(item.id),
+      label: item.name,
+    }));
+  }, [states]);
+
+  // Map API District objects { id, name } to Mantine Select options { value, label }
+  const districtOptions = useMemo(() => {
+    return (districts || []).map((item) => ({
+      value: String(item.id),
+      label: item.name,
+    }));
+  }, [districts]);
+
+  // State dropdown onChange handler: passes selected state ID to fetch districts
+  const handleStateChange = (selectedStateId: string | null) => {
+    setStateLGDCode(selectedStateId);
+    setDistrictLGDCode(null);
+    if (!selectedStateId) {
+      dispatch(clearDistricts());
+    }
+  };
+
+  // Handle Mobile input change
+  const handleMobileNo1Change = (val: string) => {
+    setMobileNo1(val);
+    if (val !== lastCheckedMobile) {
+      setLastCheckedMobile('');
+      dispatch(clearFieldDuplicateStatus('Mobile'));
+    }
+  };
+
+  // Trigger duplicate check on Primary Mobile blur (when moving to next input field)
+  const handleMobileBlur = async () => {
+    const trimmedMobile = mobileNo1.trim();
+    if (trimmedMobile.length === 10 && trimmedMobile !== lastCheckedMobile) {
+      setLastCheckedMobile(trimmedMobile);
+      const resultAction = await dispatch(
         checkUserDuplicate({
-          primaryMobile:
-            primaryMobile.length === 10 ? primaryMobile : undefined,
-          emailId: emailId.trim() || undefined,
+          type: 'Mobile',
+          value: trimmedMobile,
         })
       );
+
+      if (
+        (checkUserDuplicate.fulfilled.match(resultAction) &&
+          resultAction.payload.isDuplicate) ||
+        checkUserDuplicate.rejected.match(resultAction)
+      ) {
+        setMobileNo1('');
+        setLastCheckedMobile('');
+      }
+    }
+  };
+
+  // Handle Email input change
+  const handleEmailChange = (val: string) => {
+    setEmailId(val);
+    if (val.trim() !== lastCheckedMail) {
+      setLastCheckedMail('');
+      dispatch(clearFieldDuplicateStatus('Mail'));
+    }
+  };
+
+  // Trigger duplicate check on Email blur (when moving to next input field)
+  const handleEmailBlur = async () => {
+    const trimmedEmail = emailId.trim();
+    const isValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail);
+    if (isValidEmail && trimmedEmail !== lastCheckedMail) {
+      setLastCheckedMail(trimmedEmail);
+      const resultAction = await dispatch(
+        checkUserDuplicate({
+          type: 'Mail',
+          value: trimmedEmail,
+        })
+      );
+
+      if (
+        (checkUserDuplicate.fulfilled.match(resultAction) &&
+          resultAction.payload.isDuplicate) ||
+        checkUserDuplicate.rejected.match(resultAction)
+      ) {
+        setEmailId('');
+        setLastCheckedMail('');
+      }
     }
   };
 
@@ -188,8 +275,7 @@ export function Signup() {
       setFormError('Please enter First name and Last name.');
       return;
     }
-
-    if (primaryMobile.length !== 10) {
+    if (mobileNo1.length !== 10) {
       setFormError('Please enter a valid 10-digit Primary mobile number.');
       return;
     }
@@ -199,38 +285,73 @@ export function Signup() {
       return;
     }
 
-    if (!addressLine1.trim() || !district) {
-      setFormError('Please enter Address line 1 and select a District.');
+    if (!addressLine1.trim() || !stateLGDCode || !districtLGDCode) {
+      setFormError(
+        'Please enter Address line 1 and select both State and District.'
+      );
       return;
     }
 
-    // Check duplicate before submitting
-    const dupCheckResult = await dispatch(
+    if (isMobileDuplicate) {
+      setFormError(
+        mobileDuplicateMessage ||
+          'User already registered with this mobile number.'
+      );
+      setMobileNo1('');
+      setLastCheckedMobile('');
+      return;
+    }
+
+    if (isMailDuplicate) {
+      setFormError(
+        mailDuplicateMessage || 'User already registered with this email ID.'
+      );
+      setEmailId('');
+      setLastCheckedMail('');
+      return;
+    }
+    const mobileDupCheck = await dispatch(
       checkUserDuplicate({
-        primaryMobile,
-        emailId: emailId.trim(),
+        type: 'Mobile',
+        value: mobileNo1.trim(),
       })
     );
+    if (
+      (checkUserDuplicate.fulfilled.match(mobileDupCheck) &&
+        mobileDupCheck.payload.isDuplicate) ||
+      checkUserDuplicate.rejected.match(mobileDupCheck)
+    ) {
+      setFormError(
+        (checkUserDuplicate.fulfilled.match(mobileDupCheck)
+          ? mobileDupCheck.payload.message
+          : mobileDupCheck.payload) ||
+          'User already registered with this mobile number.'
+      );
+      setMobileNo1('');
+      setLastCheckedMobile('');
+      return;
+    }
 
-    if (checkUserDuplicate.fulfilled.match(dupCheckResult)) {
-      const respData = dupCheckResult.payload?.responseData as
-        | { isDuplicate?: boolean }
-        | boolean
-        | undefined;
-      const isDup =
-        typeof respData === 'boolean'
-          ? respData
-          : Boolean(
-              respData && typeof respData === 'object' && respData.isDuplicate
-            );
-
-      if (isDup) {
-        setFormError(
-          dupCheckResult.payload?.message ||
-            'User already registered with this mobile number or email ID.'
-        );
-        return;
-      }
+    const mailDupCheck = await dispatch(
+      checkUserDuplicate({
+        type: 'Mail',
+        value: emailId.trim(),
+      })
+    );
+    if (
+      (checkUserDuplicate.fulfilled.match(mailDupCheck) &&
+        mailDupCheck.payload.isDuplicate) ||
+      checkUserDuplicate.rejected.match(mailDupCheck)
+    ) {
+      setFormError(
+        (checkUserDuplicate.fulfilled.match(mailDupCheck)
+          ? mailDupCheck.payload.message
+          : mailDupCheck.payload) ||
+          'User already registered with this email ID.'
+      );
+      setEmailId('');
+      setLastCheckedMail('');
+      return;
     }
 
     const result = await dispatch(
@@ -238,16 +359,15 @@ export function Signup() {
         firstName: firstName.trim(),
         middleName: middleName.trim(),
         lastName: lastName.trim(),
-        primaryMobile,
-        secondaryMobile: secondaryMobile.trim(),
+        mobileNo1: mobileNo1.trim(),
+        mobileNo2: mobileNo2 ? mobileNo2.trim() : null,
         emailId: emailId.trim(),
-        addressLine1: addressLine1.trim(),
-        addressLine2: addressLine2.trim(),
-        addressLine3: addressLine3.trim(),
-        country: 'India',
-        state: 'Haryana',
-        district,
-        isExistingSchool: existingCategory === 'yes',
+        addressLine1: addressLine1 ? addressLine1.trim() : null,
+        addressLine2: addressLine2 ? addressLine2.trim() : null,
+        addressLine3: addressLine3 ? addressLine3.trim() : null,
+        stateLGDCode: Number(stateLGDCode),
+        districtLGDCode: Number(districtLGDCode),
+        isExistSchoolCategory: existingCategory === 'yes',
       })
     );
 
@@ -255,14 +375,22 @@ export function Signup() {
       setFirstName('');
       setMiddleName('');
       setLastName('');
-      setPrimaryMobile('');
-      setSecondaryMobile('');
+      setMobileNo1('');
+      setMobileNo2('');
       setEmailId('');
       setAddressLine1('');
       setAddressLine2('');
       setAddressLine3('');
-      setDistrict(null);
+      setStateLGDCode(DEFAULT_STATE_LGD_CODE);
+      setDistrictLGDCode(null);
       setExistingCategory('no');
+      setLastCheckedMobile('');
+      setLastCheckedMail('');
+      dispatch(resetDuplicateStatus());
+      setTimeout(() => {
+        dispatch(clearAuthMessages()); // Purana success message clean karne ke liye
+        navigate('/'); // Login page ka route (agar '/login' hai toh '/login' likhein)
+      }, 1500);
     }
   };
 
@@ -274,20 +402,10 @@ export function Signup() {
       <Box component="section" className="signup-hero">
         <SiteContainer>
           <Stack gap={4} pt={28} pb={64}>
-            {/* <Breadcrumbs separator=">" className="signup-hero__crumbs">
-              <Text size="xs">Signup</Text>
-              <Text size="xs" className="signup-hero__current">
-                New registration
-              </Text>
-            </Breadcrumbs> */}
             <Text size="xs" className="signup-hero__current">
               New registration
             </Text>
-            <Title
-              // order={2}
-              fz={{ base: 20, lg: 24 }}
-              className="signup-hero__heading"
-            >
+            <Title fz={{ base: 20, lg: 24 }} className="signup-hero__heading">
               Register your school
             </Title>
             <Text size="sm" className="signup-hero__lead">
@@ -421,23 +539,25 @@ export function Signup() {
                       label="Primary mobile"
                       placeholder="10-digit number"
                       withAsterisk
-                      value={primaryMobile}
-                      onChange={setPrimaryMobile}
-                      onBlur={handleDuplicateCheck}
+                      value={mobileNo1}
+                      error={mobileDuplicateMessage}
+                      onChange={handleMobileNo1Change}
+                      onBlur={handleMobileBlur}
                     />
                     <MobileInput
                       label="Secondary mobile"
                       placeholder="Optional"
-                      value={secondaryMobile}
-                      onChange={setSecondaryMobile}
+                      value={mobileNo2}
+                      onChange={setMobileNo2}
                     />
                     <TextInput
                       label="Email ID"
                       placeholder="name@example.com"
                       withAsterisk
                       value={emailId}
-                      onChange={(e) => setEmailId(e.currentTarget.value)}
-                      onBlur={handleDuplicateCheck}
+                      error={mailDuplicateMessage}
+                      onChange={(e) => handleEmailChange(e.currentTarget.value)}
+                      onBlur={handleEmailBlur}
                     />
                   </SimpleGrid>
                 </FormSection>
@@ -466,19 +586,35 @@ export function Signup() {
                       onChange={(e) => setAddressLine3(e.currentTarget.value)}
                     />
                     <TextInput label="Country" defaultValue="India" disabled />
-                    <TextInput
+                    <Select
                       label="State"
-                      defaultValue="Haryana"
-                      placeholder="Haryana"
-                      disabled
+                      placeholder={
+                        statesLoading ? 'Loading states...' : 'Select state'
+                      }
+                      data={stateOptions}
+                      searchable
+                      clearable
+                      withAsterisk
+                      disabled={statesLoading}
+                      value={stateLGDCode}
+                      onChange={handleStateChange}
                     />
                     <Select
                       label="District"
-                      placeholder="Select district"
-                      data={districts}
+                      placeholder={
+                        districtsLoading
+                          ? 'Loading districts...'
+                          : !stateLGDCode
+                          ? 'Select state first'
+                          : 'Select district'
+                      }
+                      data={districtOptions}
+                      searchable
+                      clearable
                       withAsterisk
-                      value={district}
-                      onChange={setDistrict}
+                      disabled={!stateLGDCode || districtsLoading}
+                      value={districtLGDCode}
+                      onChange={setDistrictLGDCode}
                     />
                   </SimpleGrid>
                 </FormSection>
@@ -493,20 +629,6 @@ export function Signup() {
                     value={existingCategory}
                     onChange={setExistingCategory}
                   >
-                    {/* <Group gap="sm">
-                      <Radio.Card value="yes" className="signup-choice" >
-                        <Group gap="xs" wrap="nowrap">
-                          <Radio.Indicator />
-                          <Text size="sm">Yes</Text>
-                        </Group>
-                      </Radio.Card>
-                      <Radio.Card value="no" className="signup-choice">
-                        <Group gap="xs" wrap="nowrap">
-                          <Radio.Indicator />
-                          <Text size="sm">No</Text>
-                        </Group>
-                      </Radio.Card>
-                    </Group> */}
                     <Group>
                       <Radio variant="light" label="Yes" value="yes" />
                       <Radio variant="light" label="No" value="no" />
@@ -555,7 +677,9 @@ export function Signup() {
                     size="md"
                     className="btn-primary"
                     loading={loading || duplicateCheckLoading}
-                    disabled={Boolean(isDuplicateUser)}
+                    disabled={Boolean(
+                      isDuplicateUser || isMobileDuplicate || isMailDuplicate
+                    )}
                     onClick={handleRegister}
                   >
                     Register
