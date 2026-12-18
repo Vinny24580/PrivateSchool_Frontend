@@ -10,9 +10,10 @@ import {
   LoginOtpResponse,
   PasswordLoginPayload,
   SchoolRegisterPayload,
-  SendOtpPayload,
+  LoginOtpPayload,
   User,
   VerifyOtpPayload,
+  LoginOtpApiResponse,
 } from './authTypes';
 
 const getStoredSessionId = (): string | null => {
@@ -103,34 +104,51 @@ const formatMaskedMobile = (mobile?: number | string): string => {
 };
 
 // 3a. POST Login Via OTP (Send OTP): /Account/LoginViaOtp
-export const sendLoginOtp = createAsyncThunk<
+export const LoginWithOtp = createAsyncThunk<
   LoginOtpResponse,
-  SendOtpPayload,
+  LoginOtpPayload,
   { rejectValue: string }
->('auth/sendLoginOtp', async (payload, { rejectWithValue }) => {
+>('auth/LoginWithOtp', async (payload, { rejectWithValue }) => {
   try {
-    const response = await apiInstance.post('/Account/LoginViaOtp', payload);
+    const response = await apiInstance.post<LoginOtpApiResponse>(
+      '/Account/LoginViaOtp',
+      payload
+    );
 
-    if (response.data?.status === false) {
-      return rejectWithValue(response.data?.message || 'Failed to send OTP');
+    const apiData = response.data;
+
+    if (!apiData.status || !apiData.response?.isValidate) {
+      return rejectWithValue(apiData.message || 'OTP verification failed');
     }
 
-    return (response.data?.response ??
-      response.data?.responseData ??
-      response.data) as LoginOtpResponse;
+    const loginData = apiData.response;
+
+    if (!loginData.token) {
+      return rejectWithValue('Authentication token not received');
+    }
+
+    // Save token
+    sessionStorage.setItem('accessToken', loginData.token);
+
+    // Save user details
+    sessionStorage.setItem('authUser', JSON.stringify(loginData.userDetails));
+
+    return loginData;
   } catch (error: unknown) {
-    return rejectWithValue(extractErrorMessage(error, 'Failed to send OTP'));
+    return rejectWithValue(
+      extractErrorMessage(error, 'OTP verification failed')
+    );
   }
 });
 
-// 3b. POST Login Via OTP (Verify OTP): /Account/LoginViaOtp
-export const verifyLoginOtp = createAsyncThunk<
+// 3b. POST Login Via OTP (Verify OTP): /Account/ResendOtp
+export const ResendLoginOtp = createAsyncThunk<
   User,
   VerifyOtpPayload,
   { rejectValue: string }
->('auth/verifyLoginOtp', async (payload, { rejectWithValue }) => {
+>('auth/ResendLoginOtp', async (payload, { rejectWithValue }) => {
   try {
-    const response = await apiInstance.post('/Account/LoginViaOtp', payload);
+    const response = await apiInstance.post('/Account/ResendOtp', payload);
 
     if (response.data?.status === false) {
       return rejectWithValue(response.data?.message || 'Invalid OTP');
@@ -276,17 +294,23 @@ const authSlice = createSlice({
       state.user = null;
       state.sessionId = null;
       state.loading = false;
-      state.error = null;
-      state.successMessage = null;
-      state.isAuthenticated = false;
-      state.otpSessionData = null; // <-- Ye line add karein
+      state.captchaLoading = false;
+      state.duplicateCheckLoading = false;
+      state.captchaData = null;
+      state.otpSessionData = null;
       state.maskedMobile = null;
+      state.successMessage = null;
+      state.error = null;
       state.isDuplicateUser = null;
       state.duplicateMessage = null;
+      state.isAuthenticated = false;
       if (typeof window !== 'undefined') {
-        sessionStorage.removeItem('accessToken');
-        sessionStorage.removeItem('authUser');
+        sessionStorage.clear();
       }
+      // if (typeof window !== 'undefined') {
+      //   sessionStorage.removeItem('accessToken');
+      //   sessionStorage.removeItem('authUser');
+      // }
     },
   },
   extraReducers: (builder) => {
@@ -323,34 +347,50 @@ const authSlice = createSlice({
       })
 
       // 3a. Send Login OTP
-      .addCase(sendLoginOtp.pending, (state) => {
+      .addCase(LoginWithOtp.pending, (state) => {
         state.loading = true;
         state.error = null;
       })
-      .addCase(sendLoginOtp.fulfilled, (state, action) => {
+
+      .addCase(LoginWithOtp.fulfilled, (state, action) => {
         state.loading = false;
-        state.otpSessionData = action.payload;
-        state.maskedMobile = formatMaskedMobile(action.payload?.mobile);
+
+        // User details from OTP response
+        state.user = {
+          ...action.payload.userDetails,
+          token: action.payload.token,
+        };
+
+        // JWT token
+        state.sessionId = action.payload.token;
+
+        state.isAuthenticated = true;
+        state.maskedMobile = formatMaskedMobile(
+          action.payload.userDetails.mobileNo1
+        );
+
         state.error = null;
       })
-      .addCase(sendLoginOtp.rejected, (state, action) => {
+
+      .addCase(LoginWithOtp.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.payload || 'Failed to send OTP';
+        state.error = action.payload || 'OTP verification failed';
+        state.isAuthenticated = false;
       })
 
       // 3b. Verify Login OTP
-      .addCase(verifyLoginOtp.pending, (state) => {
+      .addCase(ResendLoginOtp.pending, (state) => {
         state.loading = true;
         state.error = null;
       })
-      .addCase(verifyLoginOtp.fulfilled, (state, action) => {
+      .addCase(ResendLoginOtp.fulfilled, (state, action) => {
         state.loading = false;
         state.user = action.payload;
         state.sessionId = action.payload.sessionId;
         state.isAuthenticated = true;
         state.error = null;
       })
-      .addCase(verifyLoginOtp.rejected, (state, action) => {
+      .addCase(ResendLoginOtp.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload || 'OTP verification failed';
         state.isAuthenticated = false;

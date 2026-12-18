@@ -47,8 +47,8 @@ import {
   clearAuthMessages,
   fetchCaptcha,
   loginWithPassword,
-  sendLoginOtp,
-  verifyLoginOtp,
+  LoginWithOtp,
+  ResendLoginOtp,
 } from '../../features/auth/authSlice';
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 import { CaptchaResponse } from '../../features/auth/authTypes';
@@ -148,12 +148,7 @@ function SecurityCode({
           {loading ? (
             <Loader size="xs" />
           ) : captchaData?.image ? (
-            <Image
-              src={captchaData.image}
-              alt="Captcha"
-              h={32}
-              fit="contain"
-            />
+            <Image src={captchaData.image} alt="Captcha" h={32} fit="contain" />
           ) : (
             <Text className="captcha__code" size="sm">
               {captchaData?.captchaCode || '-----'}
@@ -216,7 +211,7 @@ function OtpVerify({
           Verify your mobile number
         </Title>
         <Text size="xs" c="dimmed">
-          We&apos;ve sent a 6-digit OTP to{' '}
+          We&apos;ve sent a 4-digit OTP to{' '}
           <Text span fw={700} inherit>
             {maskedMobile || '+91 98••••••21'}
           </Text>{' '}
@@ -224,7 +219,7 @@ function OtpVerify({
         </Text>
       </Stack>
       <PinInput
-        length={6}
+        length={4}
         type="number"
         size="md"
         oneTimeCode
@@ -237,7 +232,7 @@ function OtpVerify({
         fullWidth
         className="btn-primary"
         loading={loading}
-        disabled={otp.length < 6}
+        disabled={otp.length !== 4}
         onClick={onVerify}
       >
         Verify &amp; sign in
@@ -282,7 +277,7 @@ export function Login() {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
 
-  const { loading, captchaLoading, captchaData, maskedMobile, error } =
+  const { user, loading, captchaLoading, captchaData, maskedMobile, error } =
     useAppSelector((state) => state.auth);
 
   const [mode, setMode] = useState('password');
@@ -331,50 +326,55 @@ export function Login() {
     );
 
     if (loginWithPassword.fulfilled.match(result)) {
-      navigate('/applications');
-    } else {
-      handleRefreshCaptcha();
-    }
-  };
-
-  const handleSendOtp = async () => {
-    setFormError(null);
-    dispatch(clearAuthMessages());
-
-    if (!userName.trim() || !captchaInput.trim()) {
-      setFormError('Please enter username and security code.');
-      return;
-    }
-
-    const result = await dispatch(
-      sendLoginOtp({
-        userName: userName.trim(),
-        captchaTxt: captchaInput.trim(),
-        captchaId: captchaData?.captchaId || '',
-      })
-    );
-
-    if (sendLoginOtp.fulfilled.match(result)) {
       setOtpSent(true);
     } else {
       handleRefreshCaptcha();
     }
   };
 
-  const handleVerifyOtp = async () => {
+  const handleOtpLogin = async () => {
     setFormError(null);
     dispatch(clearAuthMessages());
 
+    if (otpInput.length !== 4) {
+      setFormError('Please enter valid 4-digit OTP.');
+      return;
+    }
+
+    if (!user) {
+      setFormError('User details not found. Please login again.');
+      return;
+    }
+
     const result = await dispatch(
-      verifyLoginOtp({
-        userName: userName.trim(),
-        otp: otpInput,
+      LoginWithOtp({
+        otpCode: otpInput,
+        mobile: user.mobileNo1,
+        email: user.emailId,
+        sessionId: user.sessionId,
+        userId: user.userId,
       })
     );
 
-    if (verifyLoginOtp.fulfilled.match(result)) {
+    if (LoginWithOtp.fulfilled.match(result)) {
       navigate('/applications');
     }
+  };
+
+  const handleResendOtp = async () => {
+    setFormError(null);
+    dispatch(clearAuthMessages());
+    navigate('/applications');
+    // const result = await dispatch(
+    //   ResendLoginOtp({
+    //     userName: userName.trim(),
+    //     otp: otpInput,
+    //   })
+    // );
+
+    // if (ResendLoginOtp.fulfilled.match(result)) {
+    //   navigate('/applications');
+    // }
   };
 
   const activeError = formError || error;
@@ -495,12 +495,13 @@ export function Login() {
                         }}
                         data={[
                           { label: 'Password', value: 'password' },
-                          { label: 'Mobile OTP', value: 'otp' },
+                          // { label: 'Mobile OTP', value: 'otp' },
                         ]}
                         className="login-card__tabs"
                       />
 
-                      {mode === 'otp' && otpSent ? (
+                      {/* {mode === 'otp' && otpSent ? ( */}
+                      {otpSent ? (
                         <OtpVerify
                           onChangeUsername={() => {
                             setOtpSent(false);
@@ -510,8 +511,8 @@ export function Login() {
                           maskedMobile={maskedMobile}
                           otp={otpInput}
                           onOtpChange={setOtpInput}
-                          onVerify={handleVerifyOtp}
-                          onResend={handleSendOtp}
+                          onVerify={handleOtpLogin}
+                          onResend={handleResendOtp}
                           loading={loading}
                         />
                       ) : (
@@ -551,7 +552,7 @@ export function Login() {
                             loading={loading}
                             onClick={
                               mode === 'otp'
-                                ? handleSendOtp
+                                ? handleOtpLogin
                                 : handlePasswordSignIn
                             }
                           >

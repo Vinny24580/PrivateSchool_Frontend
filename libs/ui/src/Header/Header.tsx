@@ -19,9 +19,10 @@ import {
   IconLogout,
   IconUser,
 } from '@tabler/icons-react';
-import { Link } from 'react-router-dom';
 import './Header.css';
-
+import { useNavigate } from 'react-router-dom';
+import { useAppDispatch } from '../../../../apps/private-school/src/redux/hooks';
+import { logout } from '../../../../apps/private-school/src/features/auth/authSlice';
 import emblem from '../../../../apps/private-school/src/assets/images/haryana-logo.png';
 import portalLogo from '../../../../apps/private-school/src/assets/images/site-logo.png';
 
@@ -35,6 +36,13 @@ function SiteContainer({ children }: { children: React.ReactNode }) {
 
 /* Applicant profile menu (shown on the right when showProfile is true) */
 function ProfileMenu() {
+  const dispatch = useAppDispatch();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    dispatch(logout());
+    navigate('/', { replace: true });
+  };
   return (
     <Menu position="bottom-end" width={260} shadow="md" radius="md">
       <Menu.Target>
@@ -88,9 +96,9 @@ function ProfileMenu() {
           Change Password
         </Menu.Item>
         <Menu.Item
-          component={Link}
-          to="/"
+          color="red"
           leftSection={<IconLogout size={16} />}
+          onClick={handleLogout}
         >
           Logout
         </Menu.Item>

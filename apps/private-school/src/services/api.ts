@@ -1,6 +1,10 @@
 import axios from 'axios';
 
-const baseURL = process.env.API_BASE_URL.replace(/\/+$/, '');
+const baseURL = (process.env.API_BASE_URL || '').replace(/\/+$/, '');
+
+if (!baseURL) {
+  throw new Error('API_BASE_URL is not configured');
+}
 
 export const apiInstance = axios.create({
   baseURL,

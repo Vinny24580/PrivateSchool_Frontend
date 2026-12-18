@@ -12,12 +12,13 @@ export interface PasswordLoginPayload {
   captchaId?: string;
 }
 
-export interface SendOtpPayload {
-  userName: string;
-  captchaTxt: string;
-  captchaId?: string;
+export interface LoginOtpPayload {
+  otpCode: string;
+  mobile: string;
+  email: string;
+  sessionId: string;
+  userId: number;
 }
-
 
 export interface VerifyOtpPayload {
   userName: string;
@@ -94,9 +95,8 @@ export interface User {
   isExistSchoolCategory: boolean;
   ipAddress: string | null;
   macAddress: string | null;
-  sessionId: string;
+  sessionId: string | null;
   token?: string;
-  [key: string]: unknown;
 }
 
 export interface LoginApiResponse {
@@ -105,12 +105,43 @@ export interface LoginApiResponse {
   response: User;
 }
 
-export interface LoginOtpResponse {
+export interface LoginOtpUserDetails {
   userId: number;
-  mobile: number | string;
-  email: string;
-  otpCode?: string;
-  sessionId: string;
+  userGuid: string;
+  roleName: string;
+  roleDesc: string;
+  userName: string;
+  firstName: string;
+  middleName: string | null;
+  lastName: string;
+  mobileNo1: string;
+  mobileNo2: string | null;
+  emailId: string;
+  addressLine1: string;
+  addressLine2: string | null;
+  addressLine3: string | null;
+  departmentName: string;
+  departmentId: number;
+  roleId: number;
+  stateLGDCode: number;
+  districtLGDCode: number;
+  isEnabled: boolean;
+  isExistSchoolCategory: boolean;
+  ipAddress: string | null;
+  macAddress: string | null;
+  sessionId: string | null;
+}
+
+export interface LoginOtpResponse {
+  token: string;
+  userDetails: LoginOtpUserDetails;
+  isValidate: boolean;
+}
+
+export interface LoginOtpApiResponse {
+  status: boolean;
+  message?: string;
+  response: LoginOtpResponse;
 }
 
 export interface AuthState {
