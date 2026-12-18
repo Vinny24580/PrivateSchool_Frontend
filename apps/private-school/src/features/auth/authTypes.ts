@@ -29,24 +29,23 @@ export interface SchoolRegisterPayload {
   firstName: string;
   middleName?: string;
   lastName: string;
-  primaryMobile: string;
-  secondaryMobile?: string;
+  mobileNo1: string;
+  mobileNo2?: string | null;
   emailId: string;
-  addressLine1: string;
-  addressLine2?: string;
-  addressLine3?: string;
-  country: string;
-  state: string;
-  district: string;
-  isExistingSchool: boolean;
+  addressLine1: string | null;
+  addressLine2?: string | null;
+  addressLine3?: string | null;
+  stateLGDCode: number;
+  districtLGDCode: number;
+  isExistSchoolCategory: boolean;
   [key: string]: unknown;
 }
 
+export type DuplicateCheckType = 'Mobile' | 'Mail';
+
 export interface CheckUserDuplicatePayload {
-  userName?: string;
-  emailId?: string;
-  primaryMobile?: string;
-  [key: string]: unknown;
+  type: DuplicateCheckType;
+  value: string;
 }
 
 export interface ForgetPasswordPayload {
@@ -70,6 +69,14 @@ export interface GenericApiResponse<T = unknown> {
   responseData?: T;
   [key: string]: unknown;
 }
+
+export interface MasterDropdownItem {
+  id: number;
+  name: string;
+}
+
+export type StateItem = MasterDropdownItem;
+export type DistrictItem = MasterDropdownItem;
 
 export interface User {
   userId: number;
@@ -156,6 +163,15 @@ export interface AuthState {
   successMessage: string | null;
   isDuplicateUser: boolean | null;
   duplicateMessage: string | null;
+  // Field-level duplicate states so Mobile and Mail are tracked independently
+  isMobileDuplicate: boolean;
+  isMailDuplicate: boolean;
+  mobileDuplicateMessage: string | null;
+  mailDuplicateMessage: string | null;
   error: string | null;
   isAuthenticated: boolean;
+  states: StateItem[];
+  districts: DistrictItem[];
+  statesLoading: boolean;
+  districtsLoading: boolean;
 }

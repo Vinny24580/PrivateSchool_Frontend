@@ -4,6 +4,8 @@ import {
   AuthState,
   CaptchaResponse,
   CheckUserDuplicatePayload,
+  DistrictItem,
+  DuplicateCheckType,
   ForgetPasswordPayload,
   ForgetUserNamePayload,
   GenericApiResponse,
@@ -11,6 +13,7 @@ import {
   PasswordLoginPayload,
   SchoolRegisterPayload,
   LoginOtpPayload,
+  StateItem,
   User,
   VerifyOtpPayload,
   LoginOtpApiResponse,
@@ -34,12 +37,36 @@ const getStoredUser = (): User | null => {
 
 const extractErrorMessage = (error: unknown, fallback: string): string => {
   const err = error as {
-    response?: { data?: { message?: string; title?: string } };
+    response?: {
+      data?: {
+        message?: string;
+        title?: string;
+        errors?: Record<string, string[]>;
+        response?: {
+          msg?: string;
+          message?: string;
+        };
+      };
+    };
     message?: string;
   };
+
+  const data = err?.response?.data;
+
+  if (data?.errors && typeof data.errors === 'object') {
+    const validationMessages = Object.values(data.errors)
+      .flat()
+      .filter(Boolean);
+    if (validationMessages.length > 0) {
+      return validationMessages.join(' ');
+    }
+  }
+
   return (
-    err?.response?.data?.message ||
-    err?.response?.data?.title ||
+    data?.response?.msg ||
+    data?.response?.message ||
+    data?.message ||
+    data?.title ||
     err?.message ||
     fallback
   );
@@ -183,7 +210,13 @@ export const registerSchoolUser = createAsyncThunk<
       payload
     );
     if (response.data?.status === false) {
-      return rejectWithValue(response.data?.message || 'Registration failed');
+      const apiErrMsg =
+        (response.data?.response as { msg?: string; message?: string })?.msg ||
+        (response.data?.response as { msg?: string; message?: string })
+          ?.message ||
+        response.data?.message ||
+        'Registration failed';
+      return rejectWithValue(apiErrMsg);
     }
     return response.data;
   } catch (error: unknown) {
@@ -195,7 +228,7 @@ export const registerSchoolUser = createAsyncThunk<
 
 // 5. POST Check User Duplicate: /Account/CheckUserDuplicate
 export const checkUserDuplicate = createAsyncThunk<
-  { isDuplicate: boolean; message?: string },
+  { type: DuplicateCheckType; isDuplicate: boolean; message?: string },
   CheckUserDuplicatePayload,
   { rejectValue: string }
 >('auth/checkUserDuplicate', async (payload, { rejectWithValue }) => {
@@ -205,13 +238,25 @@ export const checkUserDuplicate = createAsyncThunk<
       payload
     );
     const data = response.data;
+
+    const isDuplicate = Boolean(
+      typeof data?.response === 'boolean'
+        ? data.response
+        : data?.isDuplicate ??
+            data?.response?.isDuplicate ??
+            data?.responseData?.isDuplicate ??
+            data?.status === false
+    );
+
+    const fallbackDupMsg =
+      payload.type === 'Mobile'
+        ? 'This mobile number is already registered.'
+        : 'This email ID is already registered.';
+
     return {
-      isDuplicate: Boolean(
-        data?.isDuplicate ??
-          data?.response?.isDuplicate ??
-          data?.status === false
-      ),
-      message: data?.message,
+      type: payload.type,
+      isDuplicate,
+      message: isDuplicate ? data?.message || fallbackDupMsg : data?.message,
     };
   } catch (error: unknown) {
     return rejectWithValue(
@@ -262,6 +307,51 @@ export const forgetUserName = createAsyncThunk<
   }
 });
 
+// 8. GET States: /Common/GetStates
+export const fetchStates = createAsyncThunk<
+  StateItem[],
+  void,
+  { rejectValue: string }
+>('auth/fetchStates', async (_, { rejectWithValue }) => {
+  try {
+    const response = await apiInstance.get<GenericApiResponse<StateItem[]>>(
+      '/Common/GetStates'
+    );
+    if (response.data?.status === false) {
+      return rejectWithValue(response.data?.message || 'Failed to load states');
+    }
+    return Array.isArray(response.data?.response) ? response.data.response : [];
+  } catch (error: unknown) {
+    return rejectWithValue(extractErrorMessage(error, 'Failed to load states'));
+  }
+});
+
+// 9. GET Districts by StateLGDCode: /Common/GetDistrict?StateLGDCode=35
+export const fetchDistricts = createAsyncThunk<
+  DistrictItem[],
+  number | string,
+  { rejectValue: string }
+>('auth/fetchDistricts', async (stateLGDCode, { rejectWithValue }) => {
+  try {
+    const response = await apiInstance.get<GenericApiResponse<DistrictItem[]>>(
+      '/Common/GetDistrict',
+      {
+        params: { StateLGDCode: Number(stateLGDCode) },
+      }
+    );
+    if (response.data?.status === false) {
+      return rejectWithValue(
+        response.data?.message || 'Failed to load districts'
+      );
+    }
+    return Array.isArray(response.data?.response) ? response.data.response : [];
+  } catch (error: unknown) {
+    return rejectWithValue(
+      extractErrorMessage(error, 'Failed to load districts')
+    );
+  }
+});
+
 const initialState: AuthState = {
   user: getStoredUser(),
   sessionId: getStoredSessionId(),
@@ -273,9 +363,17 @@ const initialState: AuthState = {
   successMessage: null,
   isDuplicateUser: null,
   duplicateMessage: null,
+  isMobileDuplicate: false,
+  isMailDuplicate: false,
+  mobileDuplicateMessage: null,
+  mailDuplicateMessage: null,
   error: null,
   isAuthenticated: !!getStoredSessionId(),
   otpSessionData: null,
+  states: [],
+  districts: [],
+  statesLoading: false,
+  districtsLoading: false,
 };
 
 const authSlice = createSlice({
@@ -289,6 +387,28 @@ const authSlice = createSlice({
     resetDuplicateStatus: (state) => {
       state.isDuplicateUser = null;
       state.duplicateMessage = null;
+      state.isMobileDuplicate = false;
+      state.isMailDuplicate = false;
+      state.mobileDuplicateMessage = null;
+      state.mailDuplicateMessage = null;
+    },
+    clearFieldDuplicateStatus: (
+      state,
+      action: { payload: DuplicateCheckType }
+    ) => {
+      if (action.payload === 'Mobile') {
+        state.isMobileDuplicate = false;
+        state.mobileDuplicateMessage = null;
+      } else if (action.payload === 'Mail') {
+        state.isMailDuplicate = false;
+        state.mailDuplicateMessage = null;
+      }
+      state.isDuplicateUser = state.isMobileDuplicate || state.isMailDuplicate;
+      state.duplicateMessage =
+        state.mobileDuplicateMessage || state.mailDuplicateMessage || null;
+    },
+    clearDistricts: (state) => {
+      state.districts = [];
     },
     logout: (state) => {
       state.user = null;
@@ -303,6 +423,10 @@ const authSlice = createSlice({
       state.error = null;
       state.isDuplicateUser = null;
       state.duplicateMessage = null;
+      state.isMobileDuplicate = false;
+      state.isMailDuplicate = false;
+      state.mobileDuplicateMessage = null;
+      state.mailDuplicateMessage = null;
       state.isAuthenticated = false;
       if (typeof window !== 'undefined') {
         sessionStorage.clear();
@@ -351,7 +475,6 @@ const authSlice = createSlice({
         state.loading = true;
         state.error = null;
       })
-
       .addCase(LoginWithOtp.fulfilled, (state, action) => {
         state.loading = false;
 
@@ -371,7 +494,6 @@ const authSlice = createSlice({
 
         state.error = null;
       })
-
       .addCase(LoginWithOtp.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload || 'OTP verification failed';
@@ -404,8 +526,13 @@ const authSlice = createSlice({
       })
       .addCase(registerSchoolUser.fulfilled, (state, action) => {
         state.loading = false;
-        state.successMessage =
-          action.payload?.message || 'School registered successfully!';
+        const apiMsg =
+          typeof action.payload?.response === 'string' &&
+          action.payload.response !== 'Success'
+            ? action.payload.response
+            : action.payload?.message;
+
+        state.successMessage = apiMsg || 'School registered successfully!';
         state.error = null;
       })
       .addCase(registerSchoolUser.rejected, (state, action) => {
@@ -413,19 +540,52 @@ const authSlice = createSlice({
         state.error = action.payload || 'Registration failed';
       })
 
-      // 5. Check User Duplicate
-      .addCase(checkUserDuplicate.pending, (state) => {
+      // 5. Check User Duplicate ({ type: 'Mobile' | 'Mail', value: string })
+      .addCase(checkUserDuplicate.pending, (state, action) => {
         state.duplicateCheckLoading = true;
-        state.duplicateMessage = null;
+        if (action.meta.arg.type === 'Mobile') {
+          state.mobileDuplicateMessage = null;
+        } else if (action.meta.arg.type === 'Mail') {
+          state.mailDuplicateMessage = null;
+        }
       })
       .addCase(checkUserDuplicate.fulfilled, (state, action) => {
         state.duplicateCheckLoading = false;
-        state.isDuplicateUser = action.payload.isDuplicate;
-        state.duplicateMessage = action.payload.message || null;
+        const { type, isDuplicate, message } = action.payload;
+
+        if (type === 'Mobile') {
+          state.isMobileDuplicate = isDuplicate;
+          state.mobileDuplicateMessage = isDuplicate
+            ? message || 'Mobile number already registered.'
+            : null;
+        } else if (type === 'Mail') {
+          state.isMailDuplicate = isDuplicate;
+          state.mailDuplicateMessage = isDuplicate
+            ? message || 'Email ID already registered.'
+            : null;
+        }
+
+        state.isDuplicateUser =
+          state.isMobileDuplicate || state.isMailDuplicate;
+        state.duplicateMessage =
+          state.mobileDuplicateMessage || state.mailDuplicateMessage || null;
       })
       .addCase(checkUserDuplicate.rejected, (state, action) => {
         state.duplicateCheckLoading = false;
-        state.duplicateMessage = action.payload || null;
+        const type = action.meta.arg.type;
+        const errMsg = action.payload || 'Error checking user availability';
+
+        if (type === 'Mobile') {
+          state.isMobileDuplicate = true;
+          state.mobileDuplicateMessage = errMsg;
+        } else if (type === 'Mail') {
+          state.isMailDuplicate = true;
+          state.mailDuplicateMessage = errMsg;
+        }
+
+        state.isDuplicateUser =
+          state.isMobileDuplicate || state.isMailDuplicate;
+        state.duplicateMessage = errMsg;
       })
 
       // 6. Forget Password
@@ -460,11 +620,45 @@ const authSlice = createSlice({
       .addCase(forgetUserName.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload || 'Failed to recover username';
+      })
+
+      // 8. Fetch States
+      .addCase(fetchStates.pending, (state) => {
+        state.statesLoading = true;
+        state.error = null;
+      })
+      .addCase(fetchStates.fulfilled, (state, action) => {
+        state.statesLoading = false;
+        state.states = Array.isArray(action.payload) ? action.payload : [];
+      })
+      .addCase(fetchStates.rejected, (state, action) => {
+        state.statesLoading = false;
+        state.error = action.payload || 'Failed to load states';
+      })
+
+      // 9. Fetch Districts
+      .addCase(fetchDistricts.pending, (state) => {
+        state.districtsLoading = true;
+        state.error = null;
+      })
+      .addCase(fetchDistricts.fulfilled, (state, action) => {
+        state.districtsLoading = false;
+        state.districts = Array.isArray(action.payload) ? action.payload : [];
+      })
+      .addCase(fetchDistricts.rejected, (state, action) => {
+        state.districtsLoading = false;
+        state.districts = [];
+        state.error = action.payload || 'Failed to load districts';
       });
   },
 });
 
-export const { logout, clearAuthMessages, resetDuplicateStatus } =
-  authSlice.actions;
+export const {
+  logout,
+  clearAuthMessages,
+  resetDuplicateStatus,
+  clearFieldDuplicateStatus,
+  clearDistricts,
+} = authSlice.actions;
 export const clearAuthError = clearAuthMessages;
 export default authSlice.reducer;
