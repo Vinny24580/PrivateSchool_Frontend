@@ -44,7 +44,7 @@ export function CommitteeMembers() {
                   </Text>
                 </Table.Th>
               ))}
-              <Table.Th w={120} />
+              <Table.Th w={120}>Action</Table.Th>
             </Table.Tr>
           </Table.Thead>
 
@@ -58,7 +58,7 @@ export function CommitteeMembers() {
                 <Table.Td>{member.profession}</Table.Td>
                 <Table.Td>{member.designation}</Table.Td>
                 <Table.Td>
-                  <Button
+                  {/* <Button
                     variant="subtle"
                     color="red"
                     size="compact-sm"
@@ -66,7 +66,8 @@ export function CommitteeMembers() {
                     onClick={() => removeMember(member.id)}
                   >
                     Remove
-                  </Button>
+                  </Button> */}
+                  <Button color='red' variant='light' onClick={() => removeMember(member.id)} size="xs">Remove</Button>
                 </Table.Td>
               </Table.Tr>
             ))}
@@ -119,7 +120,7 @@ export function CommitteeMembers() {
                 />
               </Table.Td>
               <Table.Td>
-                <ActionIcon
+                {/* <ActionIcon
                   variant="subtle"
                   color="green"
                   size="lg"
@@ -127,7 +128,8 @@ export function CommitteeMembers() {
                   onClick={addMember}
                 >
                   <IconPlus size={20} />
-                </ActionIcon>
+                </ActionIcon> */}
+                <Button color='green' variant='light' onClick={addMember} size="xs">Add</Button>
               </Table.Td>
             </Table.Tr>
           </Table.Tbody>
