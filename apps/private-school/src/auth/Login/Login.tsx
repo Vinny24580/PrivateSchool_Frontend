@@ -148,7 +148,13 @@ function SecurityCode({
           {loading ? (
             <Loader size="xs" />
           ) : captchaData?.image ? (
-            <Image src={captchaData.image} alt="Captcha" h={32} fit="contain" />
+            <Image
+              src={captchaData.image}
+              alt="Captcha"
+              h={32}
+              w={'auto'}
+              fit="contain"
+            />
           ) : (
             <Text className="captcha__code" size="sm">
               {captchaData?.captchaCode || '-----'}
@@ -305,6 +311,13 @@ export function Login() {
   const handleRefreshCaptcha = () => {
     setCaptchaInput('');
     dispatch(fetchCaptcha());
+  };
+
+  const openRecovery = (type: 'password' | 'username' | null) => {
+    setRecoveryMode(type);
+    setFormError(null);
+    dispatch(clearAuthMessages());
+    handleRefreshCaptcha();
   };
 
   const handlePasswordSignIn = async () => {
@@ -466,8 +479,9 @@ export function Login() {
                       color="red"
                       variant="light"
                       p="xs"
+                      title={activeError}
                     >
-                      <Text size="xs">{activeError}</Text>
+                      {/* <Text size="xs">{activeError}</Text> */}
                     </Alert>
                   )}
 
@@ -482,7 +496,7 @@ export function Login() {
                         </Text>
                       </Stack>
 
-                      <SegmentedControl
+                      {/* <SegmentedControl
                         fullWidth
                         transitionDuration={500}
                         transitionTimingFunction="linear"
@@ -498,7 +512,7 @@ export function Login() {
                           // { label: 'Mobile OTP', value: 'otp' },
                         ]}
                         className="login-card__tabs"
-                      />
+                      /> */}
 
                       {/* {mode === 'otp' && otpSent ? ( */}
                       {otpSent ? (
@@ -564,16 +578,15 @@ export function Login() {
                           {mode === 'password' ? (
                             <Group justify="space-between">
                               <Anchor
-                                // size="sm"
                                 fz={{ base: 'xs', md: 'sm' }}
-                                onClick={() => setRecoveryMode('password')}
+                                onClick={() => openRecovery('password')}
                               >
                                 Forgot password?
                               </Anchor>
 
                               <Anchor
                                 fz={{ base: 'xs', md: 'sm' }}
-                                onClick={() => setRecoveryMode('username')}
+                                onClick={() => openRecovery('username')}
                               >
                                 Forgot username?
                               </Anchor>
@@ -634,17 +647,27 @@ export function Login() {
                         />
                       )}
 
+                      <SecurityCode
+                        value={captchaInput}
+                        onChange={setCaptchaInput}
+                        captchaData={captchaData}
+                        loading={captchaLoading}
+                        onRefresh={handleRefreshCaptcha}
+                      />
+
                       <Button fullWidth className="btn-primary">
                         Submit
                       </Button>
 
-                      <Anchor
-                        size="sm"
-                        ta="center"
-                        onClick={() => setRecoveryMode(null)}
-                      >
-                        Back to Sign in
-                      </Anchor>
+                      <div className="text-center">
+                        <Anchor
+                          size="sm"
+                          ta="center"
+                          onClick={() => openRecovery(null)}
+                        >
+                          Back to Sign in
+                        </Anchor>
+                      </div>
                     </>
                   )}
                 </Stack>
