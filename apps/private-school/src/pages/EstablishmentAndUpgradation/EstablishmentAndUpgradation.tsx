@@ -1,6 +1,7 @@
 import ApplicationFormLayout from '../../common/components/ApplicationFormLayout/ApplicationFormLayout';
 import StepPlaceholder from '../../common/components/StepPlaceholder/StepPlaceholder';
 import { useFormSteps } from '../../common/hooks/useFormSteps';
+import BuildingDetails from './components/BuildingDetails/BuildingDetails';
 import CommitteeMembers from './components/CommitteeMembers/CommitteeMembers';
 import GeneralInformation from './components/GeneralInformation/GeneralInformation';
 import LandDetails from './components/LandDetails/LandDetails';
@@ -19,6 +20,7 @@ export function EstablishmentAndUpgradation() {
     'managing-committee': <ManagingCommittee />,
     'committee-members': <CommitteeMembers />,
     'land-details': <LandDetails />,
+    'building-details': <BuildingDetails />
   };
 
   return (

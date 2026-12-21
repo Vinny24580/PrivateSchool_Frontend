@@ -35,3 +35,15 @@ export const districts: string[] = [
   'Mahendragarh', 'Nuh', 'Palwal', 'Panchkula', 'Panipat', 'Rewari',
   'Rohtak', 'Sirsa', 'Sonipat', 'Yamunanagar',
 ];
+
+/* Form-I > Building Details */
+export const otherRooms: string[] = [
+  'Office of Head', 'Staff Room', 'Office Room', 'Library', 'Physics Lab',
+  'Biology Lab', 'Science Lab', 'Computer Lab', 'Store Room',
+];
+
+export const laboratoryOptions: string[] = [
+  'Science', 'Composite Science', 'Physics', 'Multimedia', 'Geography',
+  'Mathematics', 'Functional English', 'Computer', 'Chemistry', 'Biology',
+  'Music', 'Other',
+];
