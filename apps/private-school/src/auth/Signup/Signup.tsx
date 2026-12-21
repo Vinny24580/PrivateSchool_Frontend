@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Accordion,
   Alert,
+  Anchor,
   Box,
   Button,
   Container,
   Divider,
   Grid,
   Group,
+  Loader,
   Paper,
   Radio,
   Select,
@@ -17,6 +19,7 @@ import {
   TextInput,
   ThemeIcon,
   Title,
+  Image,
 } from '@mantine/core';
 import {
   IconAlertCircle,
@@ -25,6 +28,7 @@ import {
   IconCheck,
   IconMapPin,
   IconPhone,
+  IconRefresh,
   IconUser,
 } from '@tabler/icons-react';
 import './Signup.css';
@@ -34,12 +38,14 @@ import {
   clearAuthMessages,
   clearDistricts,
   clearFieldDuplicateStatus,
+  fetchCaptcha,
   fetchDistricts,
   fetchStates,
   registerSchoolUser,
   resetDuplicateStatus,
 } from '../../features/auth/authSlice';
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
+import { CaptchaResponse } from '../../features/auth/authTypes';
 
 const steps = [
   'Personal Details',
@@ -58,6 +64,7 @@ interface FieldErrors {
   addressLine1?: string;
   stateLGDCode?: string;
   districtLGDCode?: string;
+  captchaInput?: string;
 }
 
 function SiteContainer({ children }: { children: React.ReactNode }) {
@@ -146,6 +153,8 @@ export function Signup() {
     districts,
     statesLoading,
     districtsLoading,
+    captchaData,
+    captchaLoading,
   } = useAppSelector((state) => state.auth);
 
   // Form states
@@ -167,7 +176,7 @@ export function Signup() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [lastCheckedMobile, setLastCheckedMobile] = useState('');
   const [lastCheckedMail, setLastCheckedMail] = useState('');
-
+  const [captchaInput, setCaptchaInput] = useState('');
   const clearFieldError = (field: keyof FieldErrors) => {
     setFieldErrors((prev) => {
       if (!prev[field]) return prev;
@@ -336,6 +345,10 @@ export function Signup() {
       errors.districtLGDCode = 'Please select District.';
       missingList.push('District');
     }
+    if (!captchaInput.trim()) {
+      errors.captchaInput = 'Please enter Captcha.';
+      missingList.push('Captcha');
+    }
 
     setFieldErrors(errors);
 
@@ -425,6 +438,8 @@ export function Signup() {
         addressLine3: addressLine3 ? addressLine3.trim() : null,
         stateLGDCode: Number(stateLGDCode),
         districtLGDCode: Number(districtLGDCode),
+        captchaTxt: captchaInput.trim(),
+        captchaId: captchaData?.captchaId || '',
         isExistSchoolCategory: existingCategory === 'yes',
       })
     );
@@ -454,7 +469,79 @@ export function Signup() {
   };
 
   const activeError = formError || duplicateMessage || error;
+  useEffect(() => {
+    dispatch(fetchCaptcha());
+  }, [dispatch]);
 
+  const handleRefreshCaptcha = () => {
+    setCaptchaInput('');
+    dispatch(fetchCaptcha());
+  };
+
+  /* ---------- Security code props ---------- */
+  interface SecurityCodeProps {
+    value: string;
+    onChange: (value: string) => void;
+    captchaData: CaptchaResponse | null;
+    loading: boolean;
+    onRefresh: () => void;
+    error?: string;
+    withAsterisk?: boolean;
+  }
+
+  function SecurityCode({
+    value,
+    onChange,
+    captchaData,
+    loading,
+    onRefresh,
+    error,
+    withAsterisk = true,
+  }: SecurityCodeProps) {
+    return (
+      <Stack gap={2}>
+        <Text component="label" size="sm" fw={500}>
+          Security code{' '}
+          {withAsterisk && (
+            <Text span c="var(--mantine-color-error)" inherit>
+              *
+            </Text>
+          )}
+        </Text>
+        <SimpleGrid cols={2} spacing="xs">
+          <Group className="captcha" justify="center" gap="xs" wrap="nowrap">
+            {loading ? (
+              <Loader size="xs" />
+            ) : captchaData?.image ? (
+              <Image
+                src={captchaData.image}
+                alt="Captcha"
+                h={32}
+                w={'auto'}
+                fit="contain"
+              />
+            ) : (
+              <Text className="captcha__code" size="sm">
+                {captchaData?.captchaCode || '-----'}
+              </Text>
+            )}
+            <IconRefresh
+              size={20}
+              className="captcha__refresh"
+              style={{ cursor: 'pointer' }}
+              onClick={onRefresh}
+            />
+          </Group>
+          <TextInput
+            placeholder="Type code"
+            value={value}
+            error={error}
+            onChange={(e) => onChange(e.currentTarget.value)}
+          />
+        </SimpleGrid>
+      </Stack>
+    );
+  }
   return (
     <Box className="signup-page">
       {/* Hero */}
@@ -501,7 +588,7 @@ export function Signup() {
               leftSection={<IconArrowLeft size={16} />}
               className="signup-actions__back"
             >
-              Already registered? Sign in
+              Back to Sign in
             </Button>
           </Group>
         </SiteContainer>
@@ -761,15 +848,39 @@ export function Signup() {
                       </Accordion.Panel>
                     </Accordion.Item>
                   </Accordion>
+                  <SecurityCode
+                    value={captchaInput}
+                    onChange={(value) => {
+                      setCaptchaInput(value);
+
+                      if (value.trim()) {
+                        clearFieldError('captchaInput');
+                      }
+                    }}
+                    captchaData={captchaData}
+                    loading={captchaLoading}
+                    onRefresh={handleRefreshCaptcha}
+                    error={fieldErrors.captchaInput}
+                    withAsterisk
+                  />
                 </FormSection>
 
                 {/* Actions */}
                 <Group
-                  justify="flex-end"
+                  justify="space-between"
                   px={{ base: 'md', md: 'lg' }}
                   py="md"
                   className="signup-actions"
                 >
+                  <Anchor
+                    component={Link}
+                    to="/"
+                    size="sm"
+                    className="signup-actions__back"
+                  >
+                    <IconArrowLeft size={16} />
+                    Already registered? Sign in
+                  </Anchor>
                   <Button
                     size="md"
                     className="btn-primary"

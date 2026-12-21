@@ -14,7 +14,6 @@ import {
   PasswordInput,
   Paper,
   PinInput,
-  SegmentedControl,
   SimpleGrid,
   Stack,
   Text,
@@ -125,7 +124,7 @@ const helpItems = [
   },
 ];
 
-/* ---------- Small shared pieces ---------- */
+/* ---------- Security code props ---------- */
 interface SecurityCodeProps {
   value: string;
   onChange: (value: string) => void;
@@ -299,8 +298,6 @@ export function Login() {
     error,
     successMessage,
   } = useAppSelector((state) => state.auth);
-
-  const [mode, setMode] = useState('password');
   const [otpSent, setOtpSent] = useState(false);
   const [recoveryMode, setRecoveryMode] = useState<
     'password' | 'username' | null
@@ -354,6 +351,7 @@ export function Login() {
     const hasCaptcha = Boolean(captchaInput.trim());
 
     const missingFields: string[] = [];
+
     if (!hasUser) missingFields.push('username');
     if (!hasPass) missingFields.push('password');
     if (!hasCaptcha) missingFields.push('security code');
@@ -381,7 +379,16 @@ export function Login() {
     );
 
     if (loginWithPassword.fulfilled.match(result)) {
-      setOtpSent(true);
+      const { otpBasedLogin } = result.payload;
+
+      if (otpBasedLogin) {
+        // OTP login
+        setOtpSent(true);
+      } else {
+        // Direct login
+        setOtpSent(false);
+        navigate('/applications');
+      }
     } else {
       handleRefreshCaptcha();
     }
@@ -424,16 +431,16 @@ export function Login() {
   const handleResendOtp = async () => {
     setFormError(null);
     dispatch(clearAuthMessages());
-    // const result = await dispatch(
-    //   ResendLoginOtp({
-    //     userName: userName.trim(),
-    //     otp: otpInput,
-    //   })
-    // );
+    const result = await dispatch(
+      ResendLoginOtp({
+        userName: userName.trim(),
+        otp: otpInput,
+      })
+    );
 
-    // if (ResendLoginOtp.fulfilled.match(result)) {
-    //   navigate('/applications');
-    // }
+    if (ResendLoginOtp.fulfilled.match(result)) {
+      navigate('/applications');
+    }
   };
 
   const handleRecoverySubmit = async () => {
@@ -617,25 +624,6 @@ export function Login() {
                         </Text>
                       </Stack>
 
-                      {/* <SegmentedControl
-                        fullWidth
-                        transitionDuration={500}
-                        transitionTimingFunction="linear"
-                        value={mode}
-                        onChange={(value) => {
-                          setMode(value);
-                          setOtpSent(false);
-                          setFormError(null);
-                          dispatch(clearAuthMessages());
-                        }}
-                        data={[
-                          { label: 'Password', value: 'password' },
-                          // { label: 'Mobile OTP', value: 'otp' },
-                        ]}
-                        className="login-card__tabs"
-                      /> */}
-
-                      {/* {mode === 'otp' && otpSent ? ( */}
                       {otpSent ? (
                         <OtpVerify
                           onChangeUsername={() => {
@@ -660,20 +648,14 @@ export function Login() {
                             withAsterisk
                             onChange={(e) => setUserName(e.currentTarget.value)}
                           />
-
-                          {mode === 'password' && (
-                            <PasswordInput
-                              label="Password"
-                              placeholder="Enter password"
-                              leftSection={<IconLock size={16} />}
-                              value={password}
-                              withAsterisk
-                              onChange={(e) =>
-                                setPassword(e.currentTarget.value)
-                              }
-                            />
-                          )}
-
+                          <PasswordInput
+                            label="Password"
+                            placeholder="Enter password"
+                            leftSection={<IconLock size={16} />}
+                            value={password}
+                            withAsterisk
+                            onChange={(e) => setPassword(e.currentTarget.value)}
+                          />
                           <SecurityCode
                             value={captchaInput}
                             onChange={setCaptchaInput}
@@ -685,42 +667,28 @@ export function Login() {
 
                           <Button
                             fullWidth
-                            // size="md"
                             className="btn-primary"
                             loading={loading}
-                            onClick={
-                              mode === 'otp'
-                                ? handleOtpLogin
-                                : handlePasswordSignIn
-                            }
+                            onClick={handlePasswordSignIn}
                           >
-                            {mode === 'password'
-                              ? 'Sign in'
-                              : 'Send OTP to registered mobile'}
+                            Sign in
                           </Button>
 
-                          {mode === 'password' ? (
-                            <Group justify="space-between">
-                              <Anchor
-                                fz={{ base: 'xs', md: 'sm' }}
-                                onClick={() => openRecovery('password')}
-                              >
-                                Forgot password?
-                              </Anchor>
+                          <Group justify="space-between">
+                            <Anchor
+                              fz={{ base: 'xs', md: 'sm' }}
+                              onClick={() => openRecovery('password')}
+                            >
+                              Forgot password?
+                            </Anchor>
 
-                              <Anchor
-                                fz={{ base: 'xs', md: 'sm' }}
-                                onClick={() => openRecovery('username')}
-                              >
-                                Forgot username?
-                              </Anchor>
-                            </Group>
-                          ) : (
-                            <Text size="xs" c="dimmed">
-                              An OTP will be sent to the mobile number
-                              registered with your school account.
-                            </Text>
-                          )}
+                            <Anchor
+                              fz={{ base: 'xs', md: 'sm' }}
+                              onClick={() => openRecovery('username')}
+                            >
+                              Forgot username?
+                            </Anchor>
+                          </Group>
                         </>
                       )}
 
