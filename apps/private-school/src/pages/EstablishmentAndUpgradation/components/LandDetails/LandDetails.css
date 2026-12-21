@@ -1,0 +1,13 @@
+/* Small letter badge for sub-sections (a, b) inside Land Details */
+.land-details__badge {
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--p-navy);
+  background: color-mix(in srgb, var(--p-navy) 12%, white);
+}

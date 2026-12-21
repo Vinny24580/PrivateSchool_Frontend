@@ -3,6 +3,7 @@ import StepPlaceholder from '../../common/components/StepPlaceholder/StepPlaceho
 import { useFormSteps } from '../../common/hooks/useFormSteps';
 import CommitteeMembers from './components/CommitteeMembers/CommitteeMembers';
 import GeneralInformation from './components/GeneralInformation/GeneralInformation';
+import LandDetails from './components/LandDetails/LandDetails';
 import ManagingCommittee from './components/ManagingCommittee/ManagingCommittee';
 import { steps } from './data/steps';
 
@@ -11,13 +12,13 @@ import { steps } from './data/steps';
 export function EstablishmentAndUpgradation() {
   const { activeIndex, goTo, next, progress } = useFormSteps(steps.length);
   const activeStep = steps[activeIndex];
-  
 
   /* Add each step here as you build it, keyed by the key in data/steps.ts */
   const stepViews: Record<string, React.ReactNode> = {
     general: <GeneralInformation />,
     'managing-committee': <ManagingCommittee />,
-    'committee-members': <CommitteeMembers />
+    'committee-members': <CommitteeMembers />,
+    'land-details': <LandDetails />,
   };
 
   return (
