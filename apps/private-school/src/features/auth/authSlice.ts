@@ -98,7 +98,6 @@ export const loginWithPassword = createAsyncThunk<
 >('auth/loginWithPassword', async (payload, { rejectWithValue }) => {
   try {
     const response = await apiInstance.post('/Account/Login', payload);
-
     if (response.data?.status === false) {
       return rejectWithValue(response.data?.message || 'Login failed');
     }
@@ -274,9 +273,13 @@ export const forgetPassword = createAsyncThunk<
   try {
     const response = await apiInstance.post('/Account/ForgetPassword', payload);
     if (response.data?.status === false) {
-      return rejectWithValue(
-        response.data?.message || 'Password recovery failed'
-      );
+      const apiErrMsg =
+        (response.data?.response as { msg?: string; message?: string })?.msg ||
+        (response.data?.response as { msg?: string; message?: string })
+          ?.message ||
+        response.data?.message ||
+        'Password recovery failed';
+      return rejectWithValue(apiErrMsg);
     }
     return response.data;
   } catch (error: unknown) {
@@ -295,9 +298,13 @@ export const forgetUserName = createAsyncThunk<
   try {
     const response = await apiInstance.post('/Account/ForgetUserName', payload);
     if (response.data?.status === false) {
-      return rejectWithValue(
-        response.data?.message || 'Username recovery failed'
-      );
+      const apiErrMsg =
+        (response.data?.response as { msg?: string; message?: string })?.msg ||
+        (response.data?.response as { msg?: string; message?: string })
+          ?.message ||
+        response.data?.message ||
+        'Username recovery failed';
+      return rejectWithValue(apiErrMsg);
     }
     return response.data;
   } catch (error: unknown) {
@@ -461,6 +468,7 @@ const authSlice = createSlice({
         state.loading = false;
         state.user = action.payload;
         state.sessionId = action.payload.sessionId;
+        state.maskedMobile = formatMaskedMobile(action.payload.mobileNo1);
         state.isAuthenticated = true;
         state.error = null;
       })
@@ -596,7 +604,19 @@ const authSlice = createSlice({
       })
       .addCase(forgetPassword.fulfilled, (state, action) => {
         state.loading = false;
+        const nestedResponse = action.payload?.response as
+          | { msg?: string; message?: string }
+          | string
+          | undefined;
+        const apiMsg =
+          typeof nestedResponse === 'string' && nestedResponse !== 'Success'
+            ? nestedResponse
+            : typeof nestedResponse === 'object'
+            ? nestedResponse?.msg || nestedResponse?.message
+            : undefined;
+
         state.successMessage =
+          apiMsg ||
           action.payload?.message ||
           'Password reset instructions sent to your registered contact.';
       })
@@ -613,7 +633,19 @@ const authSlice = createSlice({
       })
       .addCase(forgetUserName.fulfilled, (state, action) => {
         state.loading = false;
+        const nestedResponse = action.payload?.response as
+          | { msg?: string; message?: string }
+          | string
+          | undefined;
+        const apiMsg =
+          typeof nestedResponse === 'string' && nestedResponse !== 'Success'
+            ? nestedResponse
+            : typeof nestedResponse === 'object'
+            ? nestedResponse?.msg || nestedResponse?.message
+            : undefined;
+
         state.successMessage =
+          apiMsg ||
           action.payload?.message ||
           'Username details sent to your registered contact.';
       })
