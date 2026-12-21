@@ -26,6 +26,7 @@ import {
   IconAlertCircle,
   IconArrowLeft,
   IconBuilding,
+  IconCheck,
   IconChevronRight,
   IconDownload,
   IconFileCheck,
@@ -46,6 +47,8 @@ import { applicationDetails } from '../../pages/AvailableApplications/useApplica
 import {
   clearAuthMessages,
   fetchCaptcha,
+  forgetPassword,
+  forgetUserName,
   loginWithPassword,
   LoginWithOtp,
   ResendLoginOtp,
@@ -129,6 +132,7 @@ interface SecurityCodeProps {
   captchaData: CaptchaResponse | null;
   loading: boolean;
   onRefresh: () => void;
+  withAsterisk?: boolean;
 }
 
 function SecurityCode({
@@ -137,11 +141,17 @@ function SecurityCode({
   captchaData,
   loading,
   onRefresh,
+  withAsterisk = true,
 }: SecurityCodeProps) {
   return (
     <Stack gap={4}>
       <Text component="label" size="sm" fw={500}>
-        Security code
+        Security code{' '}
+        {withAsterisk && (
+          <Text span c="var(--mantine-color-error)" inherit>
+            *
+          </Text>
+        )}
       </Text>
       <SimpleGrid cols={2} spacing="xs">
         <Group className="captcha" justify="center" gap="xs" wrap="nowrap">
@@ -263,9 +273,6 @@ function OtpVerify({
         Mobile number changed or not receiving OTP? Sign in with your password
         or contact technical support.
       </Text>
-      {/* <Text size="xs" className="otp-verify__demo">
-        Demo only: enter 123456 to see the success state.
-      </Text> */}
     </Stack>
   );
 }
@@ -283,8 +290,15 @@ export function Login() {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
 
-  const { user, loading, captchaLoading, captchaData, maskedMobile, error } =
-    useAppSelector((state) => state.auth);
+  const {
+    user,
+    loading,
+    captchaLoading,
+    captchaData,
+    maskedMobile,
+    error,
+    successMessage,
+  } = useAppSelector((state) => state.auth);
 
   const [mode, setMode] = useState('password');
   const [otpSent, setOtpSent] = useState(false);
@@ -301,6 +315,10 @@ export function Login() {
   const [otpInput, setOtpInput] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
 
+  // Recovery form states
+  const [recoveryUserName, setRecoveryUserName] = useState('');
+  const [recoveryTokenNumber, setRecoveryTokenNumber] = useState('');
+
   const activeService =
     services.find((s) => s.key === detailsKey) ?? services[0];
 
@@ -313,10 +331,17 @@ export function Login() {
     dispatch(fetchCaptcha());
   };
 
-  const openRecovery = (type: 'password' | 'username' | null) => {
+  const openRecovery = (
+    type: 'password' | 'username' | null,
+    preserveMessages = false
+  ) => {
     setRecoveryMode(type);
+    setRecoveryUserName('');
+    setRecoveryTokenNumber('');
     setFormError(null);
-    dispatch(clearAuthMessages());
+    if (!preserveMessages) {
+      dispatch(clearAuthMessages());
+    }
     handleRefreshCaptcha();
   };
 
@@ -324,8 +349,25 @@ export function Login() {
     setFormError(null);
     dispatch(clearAuthMessages());
 
-    if (!userName.trim() || !password.trim() || !captchaInput.trim()) {
-      setFormError('Please enter username, password, and security code.');
+    const hasUser = Boolean(userName.trim());
+    const hasPass = Boolean(password.trim());
+    const hasCaptcha = Boolean(captchaInput.trim());
+
+    const missingFields: string[] = [];
+    if (!hasUser) missingFields.push('username');
+    if (!hasPass) missingFields.push('password');
+    if (!hasCaptcha) missingFields.push('security code');
+
+    if (missingFields.length > 0) {
+      if (missingFields.length === 1) {
+        setFormError(`Please enter ${missingFields[0]}.`);
+      } else if (missingFields.length === 2) {
+        setFormError(
+          `Please enter ${missingFields[0]} and ${missingFields[1]}.`
+        );
+      } else {
+        setFormError('Please enter username, password, and security code.');
+      }
       return;
     }
 
@@ -349,8 +391,13 @@ export function Login() {
     setFormError(null);
     dispatch(clearAuthMessages());
 
+    if (!otpInput.trim()) {
+      setFormError('Please enter the 4-digit OTP.');
+      return;
+    }
+
     if (otpInput.length !== 4) {
-      setFormError('Please enter valid 4-digit OTP.');
+      setFormError('Please enter a valid 4-digit OTP.');
       return;
     }
 
@@ -364,7 +411,7 @@ export function Login() {
         otpCode: otpInput,
         mobile: user.mobileNo1,
         email: user.emailId,
-        sessionId: user.sessionId,
+        sessionId: user.sessionId || '',
         userId: user.userId,
       })
     );
@@ -377,7 +424,6 @@ export function Login() {
   const handleResendOtp = async () => {
     setFormError(null);
     dispatch(clearAuthMessages());
-    navigate('/applications');
     // const result = await dispatch(
     //   ResendLoginOtp({
     //     userName: userName.trim(),
@@ -388,6 +434,73 @@ export function Login() {
     // if (ResendLoginOtp.fulfilled.match(result)) {
     //   navigate('/applications');
     // }
+  };
+
+  const handleRecoverySubmit = async () => {
+    setFormError(null);
+    dispatch(clearAuthMessages());
+
+    if (recoveryMode === 'password') {
+      const hasUser = Boolean(recoveryUserName.trim());
+      const hasCaptcha = Boolean(captchaInput.trim());
+
+      if (!hasUser && !hasCaptcha) {
+        setFormError('Please enter your username and security code.');
+        return;
+      }
+      if (!hasUser) {
+        setFormError('Please enter your username.');
+        return;
+      }
+      if (!hasCaptcha) {
+        setFormError('Please enter the security code.');
+        return;
+      }
+
+      const result = await dispatch(
+        forgetPassword({
+          userName: recoveryUserName.trim(),
+          captchaTxt: captchaInput.trim(),
+          captchaId: captchaData?.captchaId || '',
+        })
+      );
+
+      if (forgetPassword.fulfilled.match(result)) {
+        openRecovery(null, true);
+      } else {
+        handleRefreshCaptcha();
+      }
+    } else if (recoveryMode === 'username') {
+      const hasToken = Boolean(recoveryTokenNumber.trim());
+      const hasCaptcha = Boolean(captchaInput.trim());
+
+      if (!hasToken && !hasCaptcha) {
+        setFormError('Please enter your application number and security code.');
+        return;
+      }
+      if (!hasToken) {
+        setFormError('Please enter your application number.');
+        return;
+      }
+      if (!hasCaptcha) {
+        setFormError('Please enter the security code.');
+        return;
+      }
+
+      const result = await dispatch(
+        forgetUserName({
+          tokenNumber: recoveryTokenNumber.trim(),
+          captchaTxt: captchaInput.trim(),
+          captchaId: captchaData?.captchaId || '',
+        })
+      );
+
+      if (forgetUserName.fulfilled.match(result)) {
+        openRecovery(null, true);
+      } else {
+        handleRefreshCaptcha();
+      }
+    }
   };
 
   const activeError = formError || error;
@@ -480,9 +593,17 @@ export function Login() {
                       variant="light"
                       p="xs"
                       title={activeError}
-                    >
-                      {/* <Text size="xs">{activeError}</Text> */}
-                    </Alert>
+                    />
+                  )}
+
+                  {successMessage && (
+                    <Alert
+                      icon={<IconCheck size={16} />}
+                      color="green"
+                      variant="light"
+                      p="xs"
+                      title={successMessage}
+                    />
                   )}
 
                   {recoveryMode === null ? (
@@ -536,6 +657,7 @@ export function Login() {
                             placeholder="Enter username"
                             leftSection={<IconUser size={16} />}
                             value={userName}
+                            withAsterisk
                             onChange={(e) => setUserName(e.currentTarget.value)}
                           />
 
@@ -545,6 +667,7 @@ export function Login() {
                               placeholder="Enter password"
                               leftSection={<IconLock size={16} />}
                               value={password}
+                              withAsterisk
                               onChange={(e) =>
                                 setPassword(e.currentTarget.value)
                               }
@@ -557,6 +680,7 @@ export function Login() {
                             captchaData={captchaData}
                             loading={captchaLoading}
                             onRefresh={handleRefreshCaptcha}
+                            withAsterisk
                           />
 
                           <Button
@@ -609,8 +733,6 @@ export function Login() {
                         fullWidth
                         component={Link}
                         to="/signup"
-                        // size="md"
-                        // fz={{base: 'sm', md: 'md'}}
                         variant="outline"
                         className="btn-outline"
                       >
@@ -638,12 +760,22 @@ export function Login() {
                           label="Username"
                           placeholder="Enter your username"
                           leftSection={<IconUser size={16} />}
+                          value={recoveryUserName}
+                          withAsterisk
+                          onChange={(e) =>
+                            setRecoveryUserName(e.currentTarget.value)
+                          }
                         />
                       ) : (
                         <TextInput
                           label="Application No."
                           placeholder="Enter application number"
                           leftSection={<IconFileText size={16} />}
+                          value={recoveryTokenNumber}
+                          withAsterisk
+                          onChange={(e) =>
+                            setRecoveryTokenNumber(e.currentTarget.value)
+                          }
                         />
                       )}
 
@@ -655,7 +787,12 @@ export function Login() {
                         onRefresh={handleRefreshCaptcha}
                       />
 
-                      <Button fullWidth className="btn-primary">
+                      <Button
+                        fullWidth
+                        className="btn-primary"
+                        loading={loading}
+                        onClick={handleRecoverySubmit}
+                      >
                         Submit
                       </Button>
 

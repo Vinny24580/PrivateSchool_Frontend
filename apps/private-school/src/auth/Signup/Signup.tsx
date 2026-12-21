@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Accordion,
   Alert,
-  Anchor,
   Box,
   Button,
   Container,
@@ -42,8 +41,6 @@ import {
 } from '../../features/auth/authSlice';
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 
-/* ---------- Static data ---------- */
-
 const steps = [
   'Personal Details',
   'Contact Details',
@@ -53,7 +50,15 @@ const steps = [
 
 const DEFAULT_STATE_LGD_CODE = '6'; // Haryana
 
-/* ---------- Small shared pieces ---------- */
+interface FieldErrors {
+  firstName?: string;
+  lastName?: string;
+  mobileNo1?: string;
+  emailId?: string;
+  addressLine1?: string;
+  stateLGDCode?: string;
+  districtLGDCode?: string;
+}
 
 function SiteContainer({ children }: { children: React.ReactNode }) {
   return (
@@ -159,8 +164,18 @@ export function Signup() {
   const [districtLGDCode, setDistrictLGDCode] = useState<string | null>(null);
   const [existingCategory, setExistingCategory] = useState<string>('no');
   const [formError, setFormError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [lastCheckedMobile, setLastCheckedMobile] = useState('');
   const [lastCheckedMail, setLastCheckedMail] = useState('');
+
+  const clearFieldError = (field: keyof FieldErrors) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const updated = { ...prev };
+      delete updated[field];
+      return updated;
+    });
+  };
 
   // 1. Fetch all states on mount: GET /Common/GetStates
   useEffect(() => {
@@ -196,6 +211,9 @@ export function Signup() {
   const handleStateChange = (selectedStateId: string | null) => {
     setStateLGDCode(selectedStateId);
     setDistrictLGDCode(null);
+    if (selectedStateId) {
+      clearFieldError('stateLGDCode');
+    }
     if (!selectedStateId) {
       dispatch(clearDistricts());
     }
@@ -204,6 +222,9 @@ export function Signup() {
   // Handle Mobile input change
   const handleMobileNo1Change = (val: string) => {
     setMobileNo1(val);
+    if (val.trim()) {
+      clearFieldError('mobileNo1');
+    }
     if (val !== lastCheckedMobile) {
       setLastCheckedMobile('');
       dispatch(clearFieldDuplicateStatus('Mobile'));
@@ -236,6 +257,9 @@ export function Signup() {
   // Handle Email input change
   const handleEmailChange = (val: string) => {
     setEmailId(val);
+    if (val.trim()) {
+      clearFieldError('emailId');
+    }
     if (val.trim() !== lastCheckedMail) {
       setLastCheckedMail('');
       dispatch(clearFieldDuplicateStatus('Mail'));
@@ -271,24 +295,57 @@ export function Signup() {
     setFormError(null);
     dispatch(clearAuthMessages());
 
-    if (!firstName.trim() || !lastName.trim()) {
-      setFormError('Please enter First name and Last name.');
-      return;
+    const errors: FieldErrors = {};
+    const missingList: string[] = [];
+
+    if (!firstName.trim()) {
+      errors.firstName = 'Please enter First name.';
+      missingList.push('First name');
     }
-    if (mobileNo1.length !== 10) {
-      setFormError('Please enter a valid 10-digit Primary mobile number.');
-      return;
+    if (!lastName.trim()) {
+      errors.lastName = 'Please enter Last name.';
+      missingList.push('Last name');
+    }
+    if (!mobileNo1.trim()) {
+      errors.mobileNo1 = 'Please enter Primary mobile number.';
+      missingList.push('Primary mobile');
+    } else if (mobileNo1.length !== 10) {
+      errors.mobileNo1 = 'Please enter a valid 10-digit Primary mobile number.';
+      missingList.push('valid Primary mobile');
     }
 
-    if (!emailId.trim() || !emailId.includes('@')) {
-      setFormError('Please enter a valid Email ID.');
-      return;
+    const trimmedEmail = emailId.trim();
+    const isValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail);
+    if (!trimmedEmail) {
+      errors.emailId = 'Please enter Email ID.';
+      missingList.push('Email ID');
+    } else if (!isValidEmail) {
+      errors.emailId = 'Please enter a valid Email ID.';
+      missingList.push('valid Email ID');
     }
 
-    if (!addressLine1.trim() || !stateLGDCode || !districtLGDCode) {
-      setFormError(
-        'Please enter Address line 1 and select both State and District.'
-      );
+    if (!addressLine1.trim()) {
+      errors.addressLine1 = 'Please enter Address line 1.';
+      missingList.push('Address line 1');
+    }
+    if (!stateLGDCode) {
+      errors.stateLGDCode = 'Please select State.';
+      missingList.push('State');
+    }
+    if (!districtLGDCode) {
+      errors.districtLGDCode = 'Please select District.';
+      missingList.push('District');
+    }
+
+    setFieldErrors(errors);
+
+    if (missingList.length > 0) {
+      if (missingList.length === 1) {
+        setFormError(`Please enter ${missingList[0]}.`);
+      } else {
+        const lastItem = missingList.pop();
+        setFormError(`Please enter ${missingList.join(', ')} and ${lastItem}.`);
+      }
       return;
     }
 
@@ -310,6 +367,7 @@ export function Signup() {
       setLastCheckedMail('');
       return;
     }
+
     const mobileDupCheck = await dispatch(
       checkUserDuplicate({
         type: 'Mobile',
@@ -386,10 +444,11 @@ export function Signup() {
       setExistingCategory('no');
       setLastCheckedMobile('');
       setLastCheckedMail('');
+      setFieldErrors({});
       dispatch(resetDuplicateStatus());
       setTimeout(() => {
-        dispatch(clearAuthMessages()); // Purana success message clean karne ke liye
-        navigate('/'); // Login page ka route (agar '/login' hai toh '/login' likhein)
+        dispatch(clearAuthMessages());
+        navigate('/');
       }, 1500);
     }
   };
@@ -401,18 +460,50 @@ export function Signup() {
       {/* Hero */}
       <Box component="section" className="signup-hero">
         <SiteContainer>
-          <Stack gap={4} pt={28} pb={64}>
-            <Text size="xs" className="signup-hero__current">
-              New registration
-            </Text>
-            <Title fz={{ base: 20, lg: 24 }} className="signup-hero__heading">
-              Register your school
-            </Title>
-            <Text size="sm" className="signup-hero__lead">
-              Create your account to apply for establishment, recognition, NOC
-              and review of recognition.
-            </Text>
-          </Stack>
+          <Group
+            justify="space-between"
+            align="center"
+            wrap="wrap"
+            gap="md"
+            pt={28}
+            pb={64}
+          >
+            <Stack gap={4}>
+              <Text size="xs" className="signup-hero__current">
+                New registration
+              </Text>
+              <Title
+                fz={{ base: 24, md: 28, lg: 32 }}
+                fw={800}
+                c="#ffffff"
+                className="signup-hero__heading"
+              >
+                Register your school
+              </Title>
+              <Text
+                size="sm"
+                fw={500}
+                c="rgba(255, 255, 255, 0.9)"
+                className="signup-hero__lead"
+              >
+                Create your account to apply for establishment, recognition, NOC
+                and review of recognition.
+              </Text>
+            </Stack>
+
+            <Button
+              component={Link}
+              to="/"
+              variant="white"
+              color="dark"
+              size="sm"
+              fw={700}
+              leftSection={<IconArrowLeft size={16} />}
+              className="signup-actions__back"
+            >
+              Already registered? Sign in
+            </Button>
+          </Group>
         </SiteContainer>
       </Box>
 
@@ -457,7 +548,6 @@ export function Signup() {
                 <Group
                   justify="space-between"
                   px={{ base: 'md', md: 'lg' }}
-                  // py="md"
                   py={{ base: 'sm', md: 'md' }}
                 >
                   <Title
@@ -483,18 +573,16 @@ export function Signup() {
                         icon={<IconAlertCircle size={16} />}
                         color="red"
                         variant="light"
-                      >
-                        {activeError}
-                      </Alert>
+                        title={activeError}
+                      />
                     )}
                     {successMessage && (
                       <Alert
                         icon={<IconCheck size={16} />}
                         color="green"
                         variant="light"
-                      >
-                        {successMessage}
-                      </Alert>
+                        title={successMessage}
+                      />
                     )}
                   </Box>
                 )}
@@ -508,9 +596,13 @@ export function Signup() {
                       label="First name"
                       placeholder="First name"
                       withAsterisk
-                      // radius={'md'}
                       value={firstName}
-                      onChange={(e) => setFirstName(e.currentTarget.value)}
+                      error={fieldErrors.firstName}
+                      onChange={(e) => {
+                        const val = e.currentTarget.value;
+                        setFirstName(val);
+                        if (val.trim()) clearFieldError('firstName');
+                      }}
                     />
                     <TextInput
                       label="Middle name"
@@ -523,7 +615,12 @@ export function Signup() {
                       placeholder="Last name"
                       withAsterisk
                       value={lastName}
-                      onChange={(e) => setLastName(e.currentTarget.value)}
+                      error={fieldErrors.lastName}
+                      onChange={(e) => {
+                        const val = e.currentTarget.value;
+                        setLastName(val);
+                        if (val.trim()) clearFieldError('lastName');
+                      }}
                     />
                   </SimpleGrid>
                 </FormSection>
@@ -540,7 +637,7 @@ export function Signup() {
                       placeholder="10-digit number"
                       withAsterisk
                       value={mobileNo1}
-                      error={mobileDuplicateMessage}
+                      error={mobileDuplicateMessage || fieldErrors.mobileNo1}
                       onChange={handleMobileNo1Change}
                       onBlur={handleMobileBlur}
                     />
@@ -555,7 +652,7 @@ export function Signup() {
                       placeholder="name@example.com"
                       withAsterisk
                       value={emailId}
-                      error={mailDuplicateMessage}
+                      error={mailDuplicateMessage || fieldErrors.emailId}
                       onChange={(e) => handleEmailChange(e.currentTarget.value)}
                       onBlur={handleEmailBlur}
                     />
@@ -571,7 +668,12 @@ export function Signup() {
                       placeholder="House / building, street"
                       withAsterisk
                       value={addressLine1}
-                      onChange={(e) => setAddressLine1(e.currentTarget.value)}
+                      error={fieldErrors.addressLine1}
+                      onChange={(e) => {
+                        const val = e.currentTarget.value;
+                        setAddressLine1(val);
+                        if (val.trim()) clearFieldError('addressLine1');
+                      }}
                     />
                     <TextInput
                       label="Address line 2"
@@ -597,6 +699,7 @@ export function Signup() {
                       withAsterisk
                       disabled={statesLoading}
                       value={stateLGDCode}
+                      error={fieldErrors.stateLGDCode}
                       onChange={handleStateChange}
                     />
                     <Select
@@ -614,7 +717,11 @@ export function Signup() {
                       withAsterisk
                       disabled={!stateLGDCode || districtsLoading}
                       value={districtLGDCode}
-                      onChange={setDistrictLGDCode}
+                      error={fieldErrors.districtLGDCode}
+                      onChange={(val) => {
+                        setDistrictLGDCode(val);
+                        if (val) clearFieldError('districtLGDCode');
+                      }}
                     />
                   </SimpleGrid>
                 </FormSection>
@@ -646,7 +753,6 @@ export function Signup() {
                         Definition of existing schools — click to read
                       </Accordion.Control>
                       <Accordion.Panel>
-                        {/* Replace with the official definition */}
                         <Text size="sm">
                           Schools running in the state before 31.03.2007 as
                           temporarily recognised are deemed permitted under this
@@ -659,20 +765,11 @@ export function Signup() {
 
                 {/* Actions */}
                 <Group
-                  justify="space-between"
+                  justify="flex-end"
                   px={{ base: 'md', md: 'lg' }}
                   py="md"
                   className="signup-actions"
                 >
-                  <Anchor
-                    component={Link}
-                    to="/"
-                    size="sm"
-                    className="signup-actions__back"
-                  >
-                    <IconArrowLeft size={16} />
-                    Already registered? Sign in
-                  </Anchor>
                   <Button
                     size="md"
                     className="btn-primary"
