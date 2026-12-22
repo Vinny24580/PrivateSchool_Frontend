@@ -1,11 +1,11 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
-import { apiInstance } from '../api';
 import {
   Form1HeadsData,
   Form1State,
   GenericApiResponse,
   MasterDropdownItem,
 } from './form1Types';
+import { apiInstance } from '../api';
 
 const extractErrorMessage = (error: unknown, fallback: string): string => {
   const err = error as {

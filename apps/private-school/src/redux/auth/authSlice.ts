@@ -1,5 +1,4 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
-import { apiInstance } from '../api';
 import {
   AuthState,
   CaptchaResponse,
@@ -21,6 +20,7 @@ import {
   VerifyOtpPayload,
   LoginOtpApiResponse,
 } from './authTypes';
+import { apiInstance } from '../api';
 
 const getStoredSessionId = (): string | null => {
   if (typeof window === 'undefined') return null;
