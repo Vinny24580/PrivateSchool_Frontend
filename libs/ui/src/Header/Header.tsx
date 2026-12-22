@@ -21,10 +21,17 @@ import {
 } from '@tabler/icons-react';
 import './Header.css';
 import { useNavigate } from 'react-router-dom';
-import { useAppDispatch } from '../../../../apps/private-school/src/redux/hooks';
-import { logout } from '../../../../apps/private-school/src/features/auth/authSlice';
+import {
+  useAppDispatch,
+  useAppSelector,
+} from '../../../../apps/private-school/src/redux/hooks';
+import {
+  clearAuthMessages,
+  logoutUser,
+} from '../../../../apps/private-school/src/redux/auth/authSlice';
 import emblem from '../../../../apps/private-school/src/assets/images/haryana-logo.png';
 import portalLogo from '../../../../apps/private-school/src/assets/images/site-logo.png';
+import { useEffect } from 'react';
 
 function SiteContainer({ children }: { children: React.ReactNode }) {
   return (
@@ -39,10 +46,11 @@ function ProfileMenu() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
 
-  const handleLogout = () => {
-    dispatch(logout());
+  const handleLogout = async () => {
+    await dispatch(logoutUser());
     navigate('/', { replace: true });
   };
+
   return (
     <Menu position="bottom-end" width={260} shadow="md" radius="md">
       <Menu.Target>
@@ -106,9 +114,24 @@ function ProfileMenu() {
     </Menu>
   );
 }
+
 /* ---------- Page ---------- */
 
 export function Header({ showProfile = false }: { showProfile?: boolean }) {
+  const { successMessage } = useAppSelector((state) => state.auth);
+  const dispatch = useAppDispatch();
+
+  // 3 seconds baad Redux ka successMessage clear ho jayega
+  useEffect(() => {
+    if (!successMessage) return;
+
+    const timer = setTimeout(() => {
+      dispatch(clearAuthMessages());
+    }, 3000);
+
+    return () => clearTimeout(timer);
+  }, [successMessage, dispatch]);
+
   return (
     <>
       {/* Header */}
@@ -134,11 +157,7 @@ export function Header({ showProfile = false }: { showProfile?: boolean }) {
                 >
                   Department of School Education
                 </Title>
-                <Text
-                  fz={{ base: 12, md: 14 }}
-                  // size="sm"
-                  c="dimmed"
-                >
+                <Text fz={{ base: 12, md: 14 }} c="dimmed">
                   Government of Haryana
                 </Text>
               </Stack>

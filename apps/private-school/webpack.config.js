@@ -3,13 +3,13 @@ const { NxReactWebpackPlugin } = require('@nx/react/webpack-plugin');
 const { join } = require('path');
 const webpack = require('webpack');
 const dotenv = require('dotenv');
+const CssMinimizerPlugin = require('css-minimizer-webpack-plugin');
 
 // ==========================================
 // ENVIRONMENT DETECTION
 // ==========================================
 
 const buildEnv = process.env.APP_ENV || 'development';
-
 const isProduction = buildEnv === 'production';
 
 // ==========================================
@@ -17,7 +17,6 @@ const isProduction = buildEnv === 'production';
 // ==========================================
 
 const envFile = isProduction ? '.env.production' : '.env.development';
-
 const envPath = join(__dirname, envFile);
 
 const envResult = dotenv.config({
@@ -30,7 +29,6 @@ if (envResult.error) {
 }
 
 const envVariables = envResult.parsed || {};
-
 const apiBaseUrl = envVariables.API_BASE_URL;
 const appBaseUrl = envVariables.APP_BASE_URL || '';
 
@@ -68,6 +66,23 @@ module.exports = {
     },
   },
 
+  optimization: {
+    minimize: isProduction,
+    minimizer: [
+      '...', // Webpack ka default TerserPlugin (JS minification) rakhta hai
+      new CssMinimizerPlugin({
+        minimizerOptions: {
+          preset: [
+            'default',
+            {
+              calc: false,
+            },
+          ],
+        },
+      }),
+    ],
+  },
+
   plugins: [
     new NxAppWebpackPlugin({
       tsConfig: './tsconfig.app.json',
@@ -82,7 +97,7 @@ module.exports = {
 
       optimization: {
         scripts: isProduction,
-        styles: false,
+        styles: false, // Nx ka default CSS minimizer band kiya taaki upar wala config chale
       },
     }),
 

@@ -20,6 +20,9 @@ import {
 } from '@tabler/icons-react';
 import { Link } from 'react-router-dom';
 import './MyApplications.css';
+import { useEffect } from 'react';
+import { useAppDispatch } from '../../redux/hooks';
+import { fetchAllForm1Masters } from '../../redux/form1/form1Slice';
 
 /* ---------- Static data ---------- */
 
@@ -57,6 +60,11 @@ function SiteContainer({ children }: { children: React.ReactNode }) {
 /* ---------- Page ---------- */
 
 export function MyApplications() {
+  // const dispatch = useAppDispatch();
+
+  // useEffect(() => {
+  //   dispatch(fetchAllForm1Masters());
+  // }, [dispatch]);
   return (
     <Box className="applications-page">
       <SiteContainer>

@@ -51,9 +51,9 @@ import {
   loginWithPassword,
   LoginWithOtp,
   ResendLoginOtp,
-} from '../../features/auth/authSlice';
+} from '../../redux/auth/authSlice';
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
-import { CaptchaResponse } from '../../features/auth/authTypes';
+import { CaptchaResponse } from '../../redux/auth/authTypes';
 
 /* ---------- Static data ---------- */
 const heroTiles = [
