@@ -585,7 +585,7 @@ export function Signup() {
               color="dark"
               size="sm"
               fw={700}
-              leftSection={<IconArrowLeft size={16} />}
+              // leftSection={<IconArrowLeft size={16} />}
               className="signup-actions__back"
             >
               Back to Sign in
