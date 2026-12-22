@@ -75,6 +75,31 @@ const extractErrorMessage = (error: unknown, fallback: string): string => {
   );
 };
 
+const resetAuthState = (state: AuthState) => {
+  state.user = null;
+  state.sessionId = null;
+  state.loading = false;
+  state.captchaLoading = false;
+  state.duplicateCheckLoading = false;
+  state.captchaData = null;
+  state.otpSessionData = null;
+  state.maskedMobile = null;
+  state.successMessage = null;
+  state.error = null;
+  state.isDuplicateUser = null;
+  state.duplicateMessage = null;
+  state.isMobileDuplicate = false;
+  state.isMailDuplicate = false;
+  state.mobileDuplicateMessage = null;
+  state.mailDuplicateMessage = null;
+  state.isAuthenticated = false;
+  state.isOtp = true;
+
+  if (typeof window !== 'undefined') {
+    sessionStorage.clear();
+  }
+};
+
 // 1. GET Generate Captcha: /Captcha
 export const fetchCaptcha = createAsyncThunk<
   CaptchaResponse,
@@ -154,7 +179,6 @@ const formatMaskedMobile = (mobile?: number | string): string => {
   return `+91 ${str.slice(0, 2)}••••••${str.slice(-2)}`;
 };
 
-// 3a. POST Login Via OTP (Send OTP): /Account/LoginViaOtp
 export const LoginWithOtp = createAsyncThunk<
   LoginOtpResponse,
   LoginOtpPayload,
@@ -178,10 +202,8 @@ export const LoginWithOtp = createAsyncThunk<
       return rejectWithValue('Authentication token not received');
     }
 
-    // Save token
     sessionStorage.setItem('accessToken', loginData.token);
 
-    // Save user details
     sessionStorage.setItem('authUser', JSON.stringify(loginData.userDetails));
 
     return loginData;
@@ -384,6 +406,24 @@ export const fetchDistricts = createAsyncThunk<
   }
 });
 
+// 10. POST Logout: /Account/Logout
+export const logoutUser = createAsyncThunk<
+  string,
+  void,
+  { rejectValue: string }
+>('auth/logoutUser', async (_, { rejectWithValue }) => {
+  try {
+    const response = await apiInstance.post('/Account/Logout');
+    return (
+      response.data?.response ||
+      response.data?.message ||
+      'Logged out successfully'
+    );
+  } catch (error: unknown) {
+    return rejectWithValue(extractErrorMessage(error, 'Logout failed'));
+  }
+});
+
 const initialState: AuthState = {
   user: getStoredUser(),
   sessionId: getStoredSessionId(),
@@ -444,31 +484,7 @@ const authSlice = createSlice({
       state.districts = [];
     },
     logout: (state) => {
-      state.user = null;
-      state.sessionId = null;
-      state.loading = false;
-      state.captchaLoading = false;
-      state.duplicateCheckLoading = false;
-      state.captchaData = null;
-      state.otpSessionData = null;
-      state.maskedMobile = null;
-      state.successMessage = null;
-      state.error = null;
-      state.isDuplicateUser = null;
-      state.duplicateMessage = null;
-      state.isMobileDuplicate = false;
-      state.isMailDuplicate = false;
-      state.mobileDuplicateMessage = null;
-      state.mailDuplicateMessage = null;
-      state.isAuthenticated = false;
-      state.isOtp = true;
-      if (typeof window !== 'undefined') {
-        sessionStorage.clear();
-      }
-      // if (typeof window !== 'undefined') {
-      //   sessionStorage.removeItem('accessToken');
-      //   sessionStorage.removeItem('authUser');
-      // }
+      resetAuthState(state);
     },
   },
   extraReducers: (builder) => {
@@ -713,6 +729,19 @@ const authSlice = createSlice({
         state.districtsLoading = false;
         state.districts = [];
         state.error = action.payload || 'Failed to load districts';
+      })
+
+      // 10. Logout User (/Account/Logout)
+      .addCase(logoutUser.pending, (state) => {
+        state.loading = true;
+      })
+      .addCase(logoutUser.fulfilled, (state, action) => {
+        resetAuthState(state);
+        state.successMessage = action.payload || 'Logged out successfully';
+      })
+      .addCase(logoutUser.rejected, (state) => {
+        resetAuthState(state);
+        state.successMessage = 'Logged out successfully';
       });
   },
 });
