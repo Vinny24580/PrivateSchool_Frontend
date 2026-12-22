@@ -4,33 +4,55 @@ const { join } = require('path');
 const webpack = require('webpack');
 const dotenv = require('dotenv');
 
-const isProduction = process.env.NODE_ENV === 'production';
+// ==========================================
+// ENVIRONMENT DETECTION
+// ==========================================
 
-// Load environment file from apps/private-school
-const envFile = isProduction
-  ? '.env.production'
-  : '.env.development';
+const buildEnv = process.env.APP_ENV || 'development';
+
+const isProduction = buildEnv === 'production';
+
+// ==========================================
+// LOAD ENVIRONMENT FILE
+// ==========================================
+
+const envFile = isProduction ? '.env.production' : '.env.development';
 
 const envPath = join(__dirname, envFile);
 
-const envResult = dotenv.config({ path: envPath });
+const envResult = dotenv.config({
+  path: envPath,
+  override: true,
+});
 
 if (envResult.error) {
   throw new Error(`Environment file not found: ${envPath}`);
 }
 
-// Read environment variables
-const apiBaseUrl = process.env.API_BASE_URL;
-const appBaseUrl = process.env.APP_BASE_URL || '';
+const envVariables = envResult.parsed || {};
+
+const apiBaseUrl = envVariables.API_BASE_URL;
+const appBaseUrl = envVariables.APP_BASE_URL || '';
 
 if (!apiBaseUrl) {
-  throw new Error('API_BASE_URL is missing in ' + envFile);
+  throw new Error(`API_BASE_URL is missing in ${envFile}`);
 }
 
-console.log('BUILD ENV:', process.env.NODE_ENV);
+// ==========================================
+// BUILD INFORMATION
+// ==========================================
+
+console.log('\n================================');
+console.log('BUILD ENV:', buildEnv);
 console.log('ENV FILE:', envFile);
 console.log('BUILD API URL:', apiBaseUrl);
 console.log('BUILD APP URL:', appBaseUrl);
+console.log('PRODUCTION MODE:', isProduction);
+console.log('================================\n');
+
+// ==========================================
+// WEBPACK CONFIGURATION
+// ==========================================
 
 module.exports = {
   output: {
@@ -55,7 +77,9 @@ module.exports = {
       baseHref: '/',
       assets: ['./src/favicon.ico', './src/assets'],
       styles: ['./src/styles.css'],
+
       outputHashing: isProduction ? 'all' : 'none',
+
       optimization: {
         scripts: isProduction,
         styles: false,

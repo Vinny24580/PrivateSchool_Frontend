@@ -38,6 +38,8 @@ export interface SchoolRegisterPayload {
   stateLGDCode: number;
   districtLGDCode: number;
   isExistSchoolCategory: boolean;
+  captchaTxt: string;
+  captchaId?: string;
   [key: string]: unknown;
 }
 
@@ -103,41 +105,32 @@ export interface User {
   ipAddress: string | null;
   macAddress: string | null;
   sessionId: string | null;
-  token?: string;
+  token?: string | null;
+}
+
+/** Password login response can be either the old direct User object or the new nested format. */
+export interface LoginPasswordResponse {
+  token?: string | null;
+  userDetails?: User;
+  otpBasedLogin?: boolean | null;
+  isValidate?: boolean;
 }
 
 export interface LoginApiResponse {
   status: boolean;
   message?: string;
-  response: User;
+  response?: User | LoginPasswordResponse;
+  responseData?: User | LoginPasswordResponse;
 }
 
-export interface LoginOtpUserDetails {
-  userId: number;
-  userGuid: string;
-  roleName: string;
-  roleDesc: string;
-  userName: string;
-  firstName: string;
-  middleName: string | null;
-  lastName: string;
-  mobileNo1: string;
-  mobileNo2: string | null;
-  emailId: string;
-  addressLine1: string;
-  addressLine2: string | null;
-  addressLine3: string | null;
-  departmentName: string;
-  departmentId: number;
-  roleId: number;
-  stateLGDCode: number;
-  districtLGDCode: number;
-  isEnabled: boolean;
-  isExistSchoolCategory: boolean;
-  ipAddress: string | null;
-  macAddress: string | null;
-  sessionId: string | null;
+/** Normalized payload returned by the password-login thunk. */
+export interface LoginPasswordResult {
+  userDetails: User;
+  token: string | null;
+  otpBasedLogin: boolean;
 }
+
+export type LoginOtpUserDetails = User;
 
 export interface LoginOtpResponse {
   token: string;
@@ -163,13 +156,14 @@ export interface AuthState {
   successMessage: string | null;
   isDuplicateUser: boolean | null;
   duplicateMessage: string | null;
-  // Field-level duplicate states so Mobile and Mail are tracked independently
+  // Field-level duplicate states so Mobile and Mail are tracked independently.
   isMobileDuplicate: boolean;
   isMailDuplicate: boolean;
   mobileDuplicateMessage: string | null;
   mailDuplicateMessage: string | null;
   error: string | null;
   isAuthenticated: boolean;
+  isOtp: boolean;
   states: StateItem[];
   districts: DistrictItem[];
   statesLoading: boolean;

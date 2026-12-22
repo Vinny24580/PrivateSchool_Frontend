@@ -10,6 +10,9 @@ import {
   ForgetUserNamePayload,
   GenericApiResponse,
   LoginOtpResponse,
+  LoginApiResponse,
+  LoginPasswordResponse,
+  LoginPasswordResult,
   PasswordLoginPayload,
   SchoolRegisterPayload,
   LoginOtpPayload,
@@ -92,28 +95,50 @@ export const fetchCaptcha = createAsyncThunk<
 
 // 2. POST Password Login: /Account/Login
 export const loginWithPassword = createAsyncThunk<
-  User,
+  LoginPasswordResult,
   PasswordLoginPayload,
   { rejectValue: string }
 >('auth/loginWithPassword', async (payload, { rejectWithValue }) => {
   try {
-    const response = await apiInstance.post('/Account/Login', payload);
-    if (response.data?.status === false) {
-      return rejectWithValue(response.data?.message || 'Login failed');
+    const response = await apiInstance.post<LoginApiResponse>(
+      '/Account/Login',
+      payload
+    );
+    const apiData = response.data;
+
+    if (apiData?.status === false) {
+      return rejectWithValue(apiData?.message || 'Login failed');
     }
 
-    const userData: User =
-      response.data?.response ?? response.data?.responseData ?? response.data;
-    const authToken = userData?.token || userData?.sessionId;
+    const loginData = apiData?.response ?? apiData?.responseData ?? apiData;
+    const nestedData = loginData as LoginPasswordResponse;
+    const userDetails: User = nestedData?.userDetails ?? (loginData as User);
 
-    if (!authToken) {
-      return rejectWithValue('Session ID not received from server');
+    if (!userDetails || typeof userDetails.userId !== 'number') {
+      return rejectWithValue('Invalid login response');
     }
 
-    sessionStorage.setItem('accessToken', authToken);
-    sessionStorage.setItem('authUser', JSON.stringify(userData));
+    const otpBasedLogin = nestedData?.otpBasedLogin ?? true;
+    const token =
+      nestedData?.token ?? userDetails?.token ?? userDetails?.sessionId ?? null;
 
-    return userData;
+    if (!otpBasedLogin && !token) {
+      return rejectWithValue('Authentication token not received');
+    }
+
+    if (token) {
+      sessionStorage.setItem('accessToken', token);
+    } else {
+      sessionStorage.removeItem('accessToken');
+    }
+
+    sessionStorage.setItem('authUser', JSON.stringify(userDetails));
+
+    return {
+      userDetails,
+      token,
+      otpBasedLogin,
+    };
   } catch (error: unknown) {
     return rejectWithValue(
       extractErrorMessage(error, 'Invalid username, password, or captcha')
@@ -376,6 +401,7 @@ const initialState: AuthState = {
   mailDuplicateMessage: null,
   error: null,
   isAuthenticated: !!getStoredSessionId(),
+  isOtp: true,
   otpSessionData: null,
   states: [],
   districts: [],
@@ -435,6 +461,7 @@ const authSlice = createSlice({
       state.mobileDuplicateMessage = null;
       state.mailDuplicateMessage = null;
       state.isAuthenticated = false;
+      state.isOtp = true;
       if (typeof window !== 'undefined') {
         sessionStorage.clear();
       }
@@ -466,16 +493,20 @@ const authSlice = createSlice({
       })
       .addCase(loginWithPassword.fulfilled, (state, action) => {
         state.loading = false;
-        state.user = action.payload;
-        state.sessionId = action.payload.sessionId;
-        state.maskedMobile = formatMaskedMobile(action.payload.mobileNo1);
-        state.isAuthenticated = true;
+        state.user = action.payload.userDetails;
+        state.sessionId = action.payload.token;
+        state.maskedMobile = formatMaskedMobile(
+          action.payload.userDetails.mobileNo1
+        );
+        state.isOtp = action.payload.otpBasedLogin;
+        state.isAuthenticated = !action.payload.otpBasedLogin;
         state.error = null;
       })
       .addCase(loginWithPassword.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload || 'Login failed';
         state.isAuthenticated = false;
+        state.isOtp = true;
       })
 
       // 3a. Send Login OTP
@@ -496,6 +527,7 @@ const authSlice = createSlice({
         state.sessionId = action.payload.token;
 
         state.isAuthenticated = true;
+        state.isOtp = false;
         state.maskedMobile = formatMaskedMobile(
           action.payload.userDetails.mobileNo1
         );
