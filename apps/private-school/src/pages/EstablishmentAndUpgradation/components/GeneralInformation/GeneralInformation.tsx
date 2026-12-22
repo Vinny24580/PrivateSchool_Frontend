@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from 'react';
 import {
   Box,
   Divider,
@@ -12,25 +13,161 @@ import {
   Title,
 } from '@mantine/core';
 import { IconCalendar } from '@tabler/icons-react';
+import { DatePickerInput } from '@mantine/dates';
 import {
-  affiliatingBoards,
-  applicationTypes,
-  areaTypes,
   curriculumOptions,
   districts,
-  mediums,
-  recognitionAuthorities,
-  residentialTypes,
-  schoolTypes,
-  stages,
-  yesNoOptions,
+  toSelectOptions,
 } from '../../data/options';
 import './GeneralInformation.css';
 import FormSectionTitle from '../../../../common/components/FormSectionTitle/FormSectionTitle';
-import { DatePickerInput } from '@mantine/dates';
+import { useAppDispatch, useAppSelector } from '../../../../redux/hooks';
+import { fetchAllForm1Masters } from '../../../../redux/form1/form1Slice';
+
+export interface GeneralInfoFormValues {
+  applicationTypeId: string | null;
+  districtId: string | null;
+  schoolName: string;
+  schoolStageId: string | null;
+  classRangeId: string | null;
+  orderDate: Date | null;
+  stream: string;
+  grantAuthorityId: string | null;
+  areaTypeId: string | null;
+  plotNo: string;
+  address: string;
+  sectorMohalla: string;
+  assemblyConstituency: string;
+  telephoneNo: string;
+  mobileNo: string;
+  emailAddress: string;
+  schoolTypeId: string | null;
+  approxStudents: number | string;
+  affiliatingBoardId: string | null;
+  curriculum1To8: string | null;
+  curriculum9To10: string | null;
+  curriculum11To12: string | null;
+  curriculum1To12: string | null;
+  curriculum1To10: string | null;
+  moiId: string | null;
+  residentialDayId: string | null;
+  minoritySchoolId: string | null;
+}
 
 /* Step 1 of Form-I: General information */
 export function GeneralInformation() {
+  const dispatch = useAppDispatch();
+
+  // 1. Redux store se sabhi master APIs ka data aur loading state lein
+  const {
+    applicationTypes,
+    schoolStages,
+    grantAuthorities,
+    schoolTypes,
+    affiliatingBoards,
+    areaTypes,
+    moiList,
+    schoolResidentialDays,
+    classRanges,
+    extendedYesNo,
+    applicationTypesLoading,
+    schoolStagesLoading,
+    grantAuthoritiesLoading,
+    schoolTypesLoading,
+    affiliatingBoardsLoading,
+    areaTypesLoading,
+    moiLoading,
+    schoolResidentialDaysLoading,
+    classRangesLoading,
+    extendedYesNoLoading,
+  } = useAppSelector((state) => state.form1);
+
+  // 2. Sabhi form fields ki controlled state
+  const [formData, setFormData] = useState<GeneralInfoFormValues>({
+    applicationTypeId: null,
+    districtId: null,
+    schoolName: '',
+    schoolStageId: null,
+    classRangeId: null,
+    orderDate: null,
+    stream: 'commerce',
+    grantAuthorityId: null,
+    areaTypeId: null,
+    plotNo: '',
+    address: '',
+    sectorMohalla: '',
+    assemblyConstituency: '',
+    telephoneNo: '',
+    mobileNo: '',
+    emailAddress: '',
+    schoolTypeId: null,
+    approxStudents: 0,
+    affiliatingBoardId: null,
+    curriculum1To8: null,
+    curriculum9To10: null,
+    curriculum11To12: null,
+    curriculum1To12: null,
+    curriculum1To10: null,
+    moiId: null,
+    residentialDayId: null,
+    minoritySchoolId: null,
+  });
+
+  // 3. Component load hote hi APIs fetch karein (agar store mein pehle se hain to cache se mil jayengi)
+  useEffect(() => {
+    dispatch(fetchAllForm1Masters());
+  }, [dispatch]);
+
+  // 4. Redux arrays ko Mantine Select options [{ value, label }] mein convert karein
+  const applicationTypeOptions = useMemo(
+    () => toSelectOptions(applicationTypes),
+    [applicationTypes]
+  );
+  const stageOptions = useMemo(
+    () => toSelectOptions(schoolStages),
+    [schoolStages]
+  );
+  const classRangeOptions = useMemo(
+    () => toSelectOptions(classRanges),
+    [classRanges]
+  );
+  const recognitionAuthorityOptions = useMemo(
+    () => toSelectOptions(grantAuthorities),
+    [grantAuthorities]
+  );
+  const areaTypeOptions = useMemo(
+    () => toSelectOptions(areaTypes),
+    [areaTypes]
+  );
+  const schoolTypeOptions = useMemo(
+    () => toSelectOptions(schoolTypes),
+    [schoolTypes]
+  );
+  const affiliatingBoardOptions = useMemo(
+    () => toSelectOptions(affiliatingBoards),
+    [affiliatingBoards]
+  );
+  const mediumOptions = useMemo(() => toSelectOptions(moiList), [moiList]);
+  const residentialTypeOptions = useMemo(
+    () => toSelectOptions(schoolResidentialDays),
+    [schoolResidentialDays]
+  );
+  const yesNoOptions = useMemo(
+    () => toSelectOptions(extendedYesNo),
+    [extendedYesNo]
+  );
+
+  // Generic field updater helper
+  const updateField = <K extends keyof GeneralInfoFormValues>(
+    field: K,
+    value: GeneralInfoFormValues[K]
+  ) => {
+    setFormData((prev) => ({
+      ...prev,
+      [field]: value,
+    }));
+  };
+
   return (
     <Stack gap="lg">
       {/* Heading */}
@@ -46,14 +183,21 @@ export function GeneralInformation() {
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
         <Select
           label="Application Type"
-          placeholder="Select Application Type"
-          data={applicationTypes}
+          placeholder={
+            applicationTypesLoading ? 'Loading...' : 'Select Application Type'
+          }
+          data={applicationTypeOptions}
+          value={formData.applicationTypeId}
+          onChange={(val) => updateField('applicationTypeId', val)}
+          disabled={applicationTypesLoading}
           withAsterisk
         />
         <Select
           label="District"
           placeholder="Select district"
           data={districts}
+          value={formData.districtId}
+          onChange={(val) => updateField('districtId', val)}
           withAsterisk
         />
       </SimpleGrid>
@@ -72,18 +216,28 @@ export function GeneralInformation() {
           <TextInput
             label="School Name"
             placeholder="School Name"
+            value={formData.schoolName}
+            onChange={(e) => updateField('schoolName', e.currentTarget.value)}
             withAsterisk
           />
           <Select
             label="Stage for which permission / upgradation is applied"
-            placeholder="Select Stage"
-            data={stages}
+            placeholder={schoolStagesLoading ? 'Loading...' : 'Select Stage'}
+            data={stageOptions}
+            value={formData.schoolStageId}
+            onChange={(val) => updateField('schoolStageId', val)}
+            disabled={schoolStagesLoading}
             withAsterisk
           />
           <Select
             label="Classes Applied for"
-            placeholder="Select Stage"
-            data={stages}
+            placeholder={
+              classRangesLoading ? 'Loading...' : 'Select Class Range'
+            }
+            data={classRangeOptions}
+            value={formData.classRangeId}
+            onChange={(val) => updateField('classRangeId', val)}
+            disabled={classRangesLoading}
             withAsterisk
           />
           <DatePickerInput
@@ -91,6 +245,8 @@ export function GeneralInformation() {
             placeholder="Select Date"
             valueFormat="DD/MM/YYYY"
             rightSection={<IconCalendar size={16} />}
+            value={formData.orderDate}
+            onChange={(val) => updateField('orderDate', val)}
             withAsterisk
           />
         </SimpleGrid>
@@ -98,7 +254,8 @@ export function GeneralInformation() {
         <Radio.Group
           label="Senior Secondary stage: stream for which permission / upgradation is sought"
           withAsterisk
-          defaultValue="commerce"
+          value={formData.stream}
+          onChange={(val) => updateField('stream', val)}
         >
           <Group gap="xs" mt={6}>
             {['Arts', 'Commerce', 'Science'].map((stream) => (
@@ -119,8 +276,11 @@ export function GeneralInformation() {
         <Stack gap={4}>
           <Select
             label="For upgradation: permanent / provisional recognition granted by"
-            placeholder="Select"
-            data={recognitionAuthorities}
+            placeholder={grantAuthoritiesLoading ? 'Loading...' : 'Select'}
+            data={recognitionAuthorityOptions}
+            value={formData.grantAuthorityId}
+            onChange={(val) => updateField('grantAuthorityId', val)}
+            disabled={grantAuthoritiesLoading}
             withAsterisk
           />
           <Text size="xs" c="dimmed">
@@ -129,16 +289,6 @@ export function GeneralInformation() {
             upgradation.
           </Text>
         </Stack>
-
-        {/* <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
-          <DatePickerInput
-            label="Order Date"
-            placeholder="Select Date"
-            valueFormat="DD/MM/YYYY"
-            rightSection={<IconCalendar size={16} />}
-            withAsterisk
-          />
-        </SimpleGrid> */}
       </Stack>
 
       {/* B. Location details */}
@@ -147,31 +297,64 @@ export function GeneralInformation() {
         <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
           <Select
             label="Area Type"
-            placeholder="Select"
-            data={areaTypes}
+            placeholder={areaTypesLoading ? 'Loading...' : 'Select'}
+            data={areaTypeOptions}
+            value={formData.areaTypeId}
+            onChange={(val) => updateField('areaTypeId', val)}
+            disabled={areaTypesLoading}
             withAsterisk
           />
-          <TextInput label="Plot No." placeholder="Plot No." withAsterisk />
-          <TextInput label="Address" placeholder="Address" withAsterisk />
+          <TextInput
+            label="Plot No."
+            placeholder="Plot No."
+            value={formData.plotNo}
+            onChange={(e) => updateField('plotNo', e.currentTarget.value)}
+            withAsterisk
+          />
+          <TextInput
+            label="Address"
+            placeholder="Address"
+            value={formData.address}
+            onChange={(e) => updateField('address', e.currentTarget.value)}
+            withAsterisk
+          />
           <TextInput
             label="Sector / Mohalla"
             placeholder="Sector / Mohalla"
+            value={formData.sectorMohalla}
+            onChange={(e) =>
+              updateField('sectorMohalla', e.currentTarget.value)
+            }
             withAsterisk
           />
           <TextInput
             label="Assembly Constituency"
             placeholder="Assembly Constituency"
+            value={formData.assemblyConstituency}
+            onChange={(e) =>
+              updateField('assemblyConstituency', e.currentTarget.value)
+            }
             withAsterisk
           />
           <TextInput
             label="Telephone no. with STD code"
             placeholder="Telephone No."
+            value={formData.telephoneNo}
+            onChange={(e) => updateField('telephoneNo', e.currentTarget.value)}
             withAsterisk
           />
-          <TextInput label="Mobile No." placeholder="Mobile No." withAsterisk />
+          <TextInput
+            label="Mobile No."
+            placeholder="Mobile No."
+            value={formData.mobileNo}
+            onChange={(e) => updateField('mobileNo', e.currentTarget.value)}
+            withAsterisk
+          />
           <TextInput
             label="Email Address"
             placeholder="Email Address"
+            value={formData.emailAddress}
+            onChange={(e) => updateField('emailAddress', e.currentTarget.value)}
             withAsterisk
           />
         </SimpleGrid>
@@ -183,19 +366,26 @@ export function GeneralInformation() {
         <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
           <Select
             label="Type of school"
-            placeholder="Select"
-            data={schoolTypes}
+            placeholder={schoolTypesLoading ? 'Loading...' : 'Select'}
+            data={schoolTypeOptions}
+            value={formData.schoolTypeId}
+            onChange={(val) => updateField('schoolTypeId', val)}
+            disabled={schoolTypesLoading}
             withAsterisk
           />
           <NumberInput
             label="Approximate no. of students to be admitted"
-            defaultValue={0}
+            value={formData.approxStudents}
+            onChange={(val) => updateField('approxStudents', val)}
             withAsterisk
           />
           <Select
             label="Affiliating board"
-            placeholder="Select"
-            data={affiliatingBoards}
+            placeholder={affiliatingBoardsLoading ? 'Loading...' : 'Select'}
+            data={affiliatingBoardOptions}
+            value={formData.affiliatingBoardId}
+            onChange={(val) => updateField('affiliatingBoardId', val)}
+            disabled={affiliatingBoardsLoading}
             withAsterisk
           />
         </SimpleGrid>
@@ -213,26 +403,36 @@ export function GeneralInformation() {
                 label="For 1st – 8th class"
                 placeholder="Select"
                 data={curriculumOptions}
+                value={formData.curriculum1To8}
+                onChange={(val) => updateField('curriculum1To8', val)}
               />
               <Select
                 label="For 9th – 10th class"
                 placeholder="Select"
                 data={curriculumOptions}
+                value={formData.curriculum9To10}
+                onChange={(val) => updateField('curriculum9To10', val)}
               />
               <Select
                 label="For 11th – 12th class"
                 placeholder="Select"
                 data={curriculumOptions}
+                value={formData.curriculum11To12}
+                onChange={(val) => updateField('curriculum11To12', val)}
               />
               <Select
                 label="For 1st – 12th class"
                 placeholder="Select"
                 data={curriculumOptions}
+                value={formData.curriculum1To12}
+                onChange={(val) => updateField('curriculum1To12', val)}
               />
               <Select
                 label="For 1st – 10th class"
                 placeholder="Select"
                 data={curriculumOptions}
+                value={formData.curriculum1To10}
+                onChange={(val) => updateField('curriculum1To10', val)}
               />
             </SimpleGrid>
           </Stack>
@@ -241,20 +441,29 @@ export function GeneralInformation() {
         <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
           <Select
             label="Medium of instructions"
-            placeholder="Select"
-            data={mediums}
+            placeholder={moiLoading ? 'Loading...' : 'Select'}
+            data={mediumOptions}
+            value={formData.moiId}
+            onChange={(val) => updateField('moiId', val)}
+            disabled={moiLoading}
             withAsterisk
           />
           <Select
             label="Residential / day scholar"
-            placeholder="Select"
-            data={residentialTypes}
+            placeholder={schoolResidentialDaysLoading ? 'Loading...' : 'Select'}
+            data={residentialTypeOptions}
+            value={formData.residentialDayId}
+            onChange={(val) => updateField('residentialDayId', val)}
+            disabled={schoolResidentialDaysLoading}
             withAsterisk
           />
           <Select
             label="Applying for a minority school"
-            placeholder="Select"
+            placeholder={extendedYesNoLoading ? 'Loading...' : 'Select'}
             data={yesNoOptions}
+            value={formData.minoritySchoolId}
+            onChange={(val) => updateField('minoritySchoolId', val)}
+            disabled={extendedYesNoLoading}
             withAsterisk
           />
         </SimpleGrid>

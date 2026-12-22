@@ -20,11 +20,19 @@ import {
 } from '@tabler/icons-react';
 import { Link } from 'react-router-dom';
 import './MyApplications.css';
+import { useEffect } from 'react';
+import { useAppDispatch } from '../../redux/hooks';
+import { fetchAllForm1Masters } from '../../redux/form1/form1Slice';
 
 /* ---------- Static data ---------- */
 
 const stats = [
-  { key: 'drafts', label: 'Drafts', count: 431, icon: <IconPencil size={20} /> },
+  {
+    key: 'drafts',
+    label: 'Drafts',
+    count: 431,
+    icon: <IconPencil size={20} />,
+  },
   {
     key: 'review',
     label: 'Under review',
@@ -52,6 +60,11 @@ function SiteContainer({ children }: { children: React.ReactNode }) {
 /* ---------- Page ---------- */
 
 export function MyApplications() {
+  // const dispatch = useAppDispatch();
+
+  // useEffect(() => {
+  //   dispatch(fetchAllForm1Masters());
+  // }, [dispatch]);
   return (
     <Box className="applications-page">
       <SiteContainer>
@@ -88,7 +101,11 @@ export function MyApplications() {
                     {s.icon}
                   </ThemeIcon>
                   <Stack gap={0}>
-                    <Text fz={{base: 20, lg: 24}} lh={1.2} className="applications-stat__count">
+                    <Text
+                      fz={{ base: 20, lg: 24 }}
+                      lh={1.2}
+                      className="applications-stat__count"
+                    >
                       {s.count}
                     </Text>
                     <Text size="sm" c="dimmed">
@@ -116,7 +133,11 @@ export function MyApplications() {
                     <IconCirclePlus size={22} />
                   </ThemeIcon>
                   <Stack gap={0}>
-                    <Text fw={600} size="sm" className="applications-cta__title">
+                    <Text
+                      fw={600}
+                      size="sm"
+                      className="applications-cta__title"
+                    >
                       Apply New Application
                     </Text>
                     <Text size="xs" className="applications-cta__text">

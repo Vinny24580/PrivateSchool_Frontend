@@ -10,7 +10,6 @@
     "rootDir": "src",
     "jsx": "react-jsx",
     "tsBuildInfoFile": "dist/tsconfig.lib.tsbuildinfo",
-    "noUncheckedSideEffectImports": false
   },
   "exclude": [
     "out-tsc",

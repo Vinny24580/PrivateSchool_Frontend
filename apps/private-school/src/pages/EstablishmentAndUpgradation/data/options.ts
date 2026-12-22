@@ -1,21 +1,14 @@
-/*
-  Dropdown options for Form-I > General Information
-  TODO: fill these in, or load them from your API.
-*/
-export const applicationTypes: string[] = [];
-export const districts: string[] = [];
-export const stages: string[] = [];
-export const recognitionAuthorities: string[] = [];
-export const areaTypes: string[] = [];
-export const schoolTypes: string[] = [];
-export const affiliatingBoards: string[] = [];
-export const curriculumOptions: string[] = [];
-export const mediums: string[] = [];
-export const residentialTypes: string[] = [];
-export const yesNoOptions: string[] = ['Yes', 'No'];
+import { MasterDropdownItem } from "../../../redux/form1/form1Types";
 
-/*
-  Dropdown options for Form-I > Managing Committee
-  TODO: fill these in, or load them from your API.
-*/
+// Redux API response [{ id: 1, name: 'New School' }] ko Mantine Select format [{ value: '1', label: 'New School' }] mein convert karta hai
+export const toSelectOptions = (items: MasterDropdownItem[]) =>
+  items.map((item) => ({
+    value: String(item.id),
+    label: item.name,
+  }));
+
+// Static / Other options (inhe baad mein API se replace kar sakte hain)
+export const districts: string[] = [];
+export const curriculumOptions: string[] = [];
 export const schemes: string[] = [];
+export const yesNoOptions: string[] = ['Yes', 'No'];

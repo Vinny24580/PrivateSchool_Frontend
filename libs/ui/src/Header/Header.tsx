@@ -28,7 +28,7 @@ import {
 import {
   clearAuthMessages,
   logoutUser,
-} from '../../../../apps/private-school/src/features/auth/authSlice';
+} from '../../../../apps/private-school/src/redux/auth/authSlice';
 import emblem from '../../../../apps/private-school/src/assets/images/haryana-logo.png';
 import portalLogo from '../../../../apps/private-school/src/assets/images/site-logo.png';
 import { useEffect } from 'react';
