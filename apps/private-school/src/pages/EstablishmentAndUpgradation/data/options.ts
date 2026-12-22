@@ -47,3 +47,6 @@ export const laboratoryOptions: string[] = [
   'Mathematics', 'Functional English', 'Computer', 'Chemistry', 'Biology',
   'Music', 'Other',
 ];
+
+// Form-I > Staff Details
+export const genderOptions: string[] = ['Male', 'Female', 'Other'];
