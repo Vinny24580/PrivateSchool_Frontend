@@ -883,7 +883,8 @@ export function Signup() {
                   </Anchor>
                   <Button
                     size="md"
-                    className="btn-primary"
+                    // className="btn-primary"
+                    variant='primary'
                     loading={loading || duplicateCheckLoading}
                     disabled={Boolean(
                       isDuplicateUser || isMobileDuplicate || isMailDuplicate

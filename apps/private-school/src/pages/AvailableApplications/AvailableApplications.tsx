@@ -86,7 +86,7 @@ export function AvailableApplications() {
   const active =
     applications.find((a) => a.key === activeKey) ?? applications[0];
 
-    console.log(applicationDetails);
+  console.log(applicationDetails);
   return (
     <Box className="available-page">
       <SiteContainer>
@@ -178,7 +178,12 @@ export function AvailableApplications() {
                   )}
 
                   <Group gap="sm" mt="xs">
-                    <Button component={Link} to={a.to} className="btn-primary">
+                    <Button
+                      component={Link}
+                      to={a.to}
+                      // className="btn-primary"
+                      variant="primary"
+                    >
                       Apply now
                     </Button>
                     <Button

@@ -190,7 +190,11 @@ export function ApplicationFormLayout({
                       Reset
                     </Button>
                   </Group>
-                  <Button onClick={onNext} className="btn-primary">
+                  <Button
+                    onClick={onNext}
+                    // className="btn-primary"
+                    variant="primary"
+                  >
                     Save and Next
                   </Button>
                 </Group>

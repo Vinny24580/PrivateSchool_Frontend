@@ -181,7 +181,8 @@ export function ApplicationDetailsDrawer({
           to={startTo}
           onClick={onStart}
           rightSection={<IconArrowRight size={16} />}
-          className="btn-primary"
+          // className="btn-primary"
+          variant='primary'
         >
           {startLabel}
         </Button>

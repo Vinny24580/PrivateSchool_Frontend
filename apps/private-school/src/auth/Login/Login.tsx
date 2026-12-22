@@ -245,7 +245,8 @@ function OtpVerify({
       />
       <Button
         fullWidth
-        className="btn-primary"
+        variant='primary'
+        // className="btn-primary"
         loading={loading}
         disabled={otp.length !== 4}
         onClick={onVerify}
@@ -667,7 +668,8 @@ export function Login() {
 
                           <Button
                             fullWidth
-                            className="btn-primary"
+                            // className="btn-primary"
+                            variant='primary'
                             loading={loading}
                             onClick={handlePasswordSignIn}
                           >
@@ -757,7 +759,8 @@ export function Login() {
 
                       <Button
                         fullWidth
-                        className="btn-primary"
+                        // className="btn-primary"
+                        variant='primary'
                         loading={loading}
                         onClick={handleRecoverySubmit}
                       >

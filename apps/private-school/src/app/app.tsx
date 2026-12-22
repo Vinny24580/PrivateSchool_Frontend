@@ -1,6 +1,6 @@
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { Header, Footer, Topbar } from '@private-school/ui';
-import { createTheme, MantineProvider } from '@mantine/core';
+import { Button, createTheme, MantineProvider } from '@mantine/core';
 import MyApplications from '../pages/MyApplications/MyApplications';
 import AvailableApplications from '../pages/AvailableApplications/AvailableApplications';
 import EstablishmentAndUpgradation from '../pages/EstablishmentAndUpgradation';
@@ -10,10 +10,35 @@ import ReviewOfRecognition from '../pages/ReviewOfRecognition';
 import Login from '../auth/Login/Login';
 import Signup from '../auth/Signup/Signup';
 
-const theme = createTheme({
+/* One entry per custom Button variant (Mantine --button-* variables) */
+const buttonVariants: Record<string, Record<string, string>> = {
+  primary: {
+    '--button-bg': 'var(--p-amber)',
+    '--button-hover': '#d98a06',
+    '--button-color': '#1f2937',
+  },
+  navy: {
+    '--button-bg': 'var(--p-navy-dark)',
+    '--button-hover': 'var(--p-navy)',
+    '--button-color': 'var(--p-white)',
+    '--button-bd': '1px solid rgba(255, 255, 255, 0.2)',
+  },
+};
+
+export const theme = createTheme({
+  components: {
+    Button: Button.extend({
+      vars: (_theme, props) => ({
+        root: buttonVariants[props.variant ?? ''] ?? {},
+      }),
+      styles: (_theme, props) =>
+        props.variant === 'primary' ? { root: { fontWeight: 600 } } : {},
+    }),
+  },
   fontFamily: 'Inter, sans-serif',
   headings: { fontFamily: 'Inter, sans-serif' },
 });
+
 
 export function App() {
   const { pathname } = useLocation();

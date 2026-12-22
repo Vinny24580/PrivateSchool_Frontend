@@ -24,7 +24,12 @@ import './MyApplications.css';
 /* ---------- Static data ---------- */
 
 const stats = [
-  { key: 'drafts', label: 'Drafts', count: 431, icon: <IconPencil size={20} /> },
+  {
+    key: 'drafts',
+    label: 'Drafts',
+    count: 431,
+    icon: <IconPencil size={20} />,
+  },
   {
     key: 'review',
     label: 'Under review',
@@ -88,7 +93,11 @@ export function MyApplications() {
                     {s.icon}
                   </ThemeIcon>
                   <Stack gap={0}>
-                    <Text fz={{base: 20, lg: 24}} lh={1.2} className="applications-stat__count">
+                    <Text
+                      fz={{ base: 20, lg: 24 }}
+                      lh={1.2}
+                      className="applications-stat__count"
+                    >
                       {s.count}
                     </Text>
                     <Text size="sm" c="dimmed">
@@ -116,7 +125,11 @@ export function MyApplications() {
                     <IconCirclePlus size={22} />
                   </ThemeIcon>
                   <Stack gap={0}>
-                    <Text fw={600} size="sm" className="applications-cta__title">
+                    <Text
+                      fw={600}
+                      size="sm"
+                      className="applications-cta__title"
+                    >
                       Apply New Application
                     </Text>
                     <Text size="xs" className="applications-cta__text">
@@ -156,7 +169,8 @@ export function MyApplications() {
                 to="/applications/new"
                 mt="xs"
                 leftSection={<IconCirclePlus size={18} />}
-                className="btn-primary"
+                // className="btn-primary"
+                variant="primary"
               >
                 Apply New Application
               </Button>
