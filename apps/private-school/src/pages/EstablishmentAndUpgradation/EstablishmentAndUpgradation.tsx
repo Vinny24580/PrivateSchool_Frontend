@@ -4,6 +4,9 @@ import { useFormSteps } from '../../common/hooks/useFormSteps';
 import BuildingDetails from './components/BuildingDetails/BuildingDetails';
 import ClassRoomDetails from './components/ClassRoomDetails/ClassRoomDetails';
 import CommitteeMembers from './components/CommitteeMembers/CommitteeMembers';
+import Enclosures from './components/Enclosures/Enclosures';
+import FeeDetails from './components/FeeDetails/FeeDetails';
+import FeeStructure from './components/FeeStructure/FeeStructure';
 import GeneralInformation from './components/GeneralInformation/GeneralInformation';
 import LandDetails from './components/LandDetails/LandDetails';
 import ManagingCommittee from './components/ManagingCommittee/ManagingCommittee';
@@ -27,6 +30,9 @@ export function EstablishmentAndUpgradation() {
     'class-rooms': <ClassRoomDetails />,
     'staff-statement': <StaffStatement />,
     'staff-details': <StaffDetails />,
+    'fee-structure': <FeeStructure />,
+    'fee-details': <FeeDetails />,
+    enclosures: <Enclosures />,
   };
 
   return (

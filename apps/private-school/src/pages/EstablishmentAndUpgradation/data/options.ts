@@ -50,3 +50,18 @@ export const laboratoryOptions: string[] = [
 
 // Form-I > Staff Details
 export const genderOptions: string[] = ['Male', 'Female', 'Other'];
+
+/* Form-I > Enclosures */
+export const enclosureList: string[] = [
+  'Recognition Certificate',
+  'Registration certificate of Society/Trust/Individual/Individuals of Association/Company with By-Laws',
+  'Pattanama/Registry',
+  'Sizra of Land',
+  'Ownership of Land Certificate',
+  'Proposed site plan of building (Map of Building)',
+  'Undertaking in the form of affidavit as per Rule 29 and RTE Act/Rule 2011',
+  'DTP NOC & CLU or NOC from MC/Local',
+  'Proposed Report of C.A. on the Financial Position of the society',
+  'School exists in existing school list issued by the Department',
+  'Copy of resolution (in case of lessee)',
+];
