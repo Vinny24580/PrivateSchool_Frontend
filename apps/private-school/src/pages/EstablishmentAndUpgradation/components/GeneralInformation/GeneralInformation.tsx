@@ -14,12 +14,7 @@ import {
 } from '@mantine/core';
 import { IconCalendar } from '@tabler/icons-react';
 import { DatePickerInput } from '@mantine/dates';
-import {
-  curriculumOptions,
-  districts,
-  toSelectOptions,
-} from '../../data/options';
-import './GeneralInformation.css';
+import { curriculumOptions, districts,toSelectOptions } from '../../data/options';
 import FormSectionTitle from '../../../../common/components/FormSectionTitle/FormSectionTitle';
 import { useAppDispatch, useAppSelector } from '../../../../redux/hooks';
 import { fetchAllForm1Masters } from '../../../../redux/form1/form1Slice';
