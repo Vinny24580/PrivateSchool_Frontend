@@ -7,6 +7,7 @@ import CommitteeMembers from './components/CommitteeMembers/CommitteeMembers';
 import GeneralInformation from './components/GeneralInformation/GeneralInformation';
 import LandDetails from './components/LandDetails/LandDetails';
 import ManagingCommittee from './components/ManagingCommittee/ManagingCommittee';
+import StaffStatement from './components/StaffStatement/StaffStatement';
 import { steps } from './data/steps';
 
 /* ---------- Page ---------- */
@@ -22,7 +23,8 @@ export function EstablishmentAndUpgradation() {
     'committee-members': <CommitteeMembers />,
     'land-details': <LandDetails />,
     'building-details': <BuildingDetails />,
-    'class-rooms': <ClassRoomDetails />
+    'class-rooms': <ClassRoomDetails />,
+    'staff-statement': <StaffStatement />,
   };
 
   return (
