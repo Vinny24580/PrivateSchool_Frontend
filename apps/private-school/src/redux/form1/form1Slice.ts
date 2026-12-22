@@ -1,5 +1,5 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
-import { apiInstance } from '../../services/api';
+import { apiInstance } from '../api';
 import {
   Form1HeadsData,
   Form1State,
