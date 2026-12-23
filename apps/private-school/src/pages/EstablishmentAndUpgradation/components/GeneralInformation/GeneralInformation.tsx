@@ -14,10 +14,11 @@ import {
 } from '@mantine/core';
 import { IconCalendar } from '@tabler/icons-react';
 import { DatePickerInput } from '@mantine/dates';
-import { curriculumOptions, districts,toSelectOptions } from '../../data/options';
+import { streamData, toSelectOptions } from '../../data/options';
 import FormSectionTitle from '../../../../common/components/FormSectionTitle/FormSectionTitle';
 import { useAppDispatch, useAppSelector } from '../../../../redux/hooks';
 import { fetchAllForm1Masters } from '../../../../redux/form1/form1Slice';
+import { fetchDistricts } from '../../../../redux/auth/authSlice';
 
 export interface GeneralInfoFormValues {
   applicationTypeId: string | null;
@@ -76,6 +77,7 @@ export function GeneralInformation() {
     classRangesLoading,
     extendedYesNoLoading,
   } = useAppSelector((state) => state.form1);
+  const { districts } = useAppSelector((state) => state.auth);
 
   // 2. Sabhi form fields ki controlled state
   const [formData, setFormData] = useState<GeneralInfoFormValues>({
@@ -85,7 +87,7 @@ export function GeneralInformation() {
     schoolStageId: null,
     classRangeId: null,
     orderDate: null,
-    stream: 'commerce',
+    stream: '2',
     grantAuthorityId: null,
     areaTypeId: null,
     plotNo: '',
@@ -111,12 +113,17 @@ export function GeneralInformation() {
   // 3. Component load hote hi APIs fetch karein (agar store mein pehle se hain to cache se mil jayengi)
   useEffect(() => {
     dispatch(fetchAllForm1Masters());
+    dispatch(fetchDistricts(Number(6)));
   }, [dispatch]);
 
   // 4. Redux arrays ko Mantine Select options [{ value, label }] mein convert karein
   const applicationTypeOptions = useMemo(
     () => toSelectOptions(applicationTypes),
     [applicationTypes]
+  );
+  const districtOptions = useMemo(
+    () => toSelectOptions(districts),
+    [districts]
   );
   const stageOptions = useMemo(
     () => toSelectOptions(schoolStages),
@@ -190,7 +197,7 @@ export function GeneralInformation() {
         <Select
           label="District"
           placeholder="Select district"
-          data={districts}
+          data={districtOptions}
           value={formData.districtId}
           onChange={(val) => updateField('districtId', val)}
           withAsterisk
@@ -253,15 +260,15 @@ export function GeneralInformation() {
           onChange={(val) => updateField('stream', val)}
         >
           <Group gap="xs" mt={6}>
-            {['Arts', 'Commerce', 'Science'].map((stream) => (
+            {streamData.map((stream) => (
               <Radio.Card
-                key={stream}
-                value={stream.toLowerCase()}
+                key={stream.id}
+                value={String(stream.id)}
                 className="form-step__choice"
               >
                 <Group gap="xs" wrap="nowrap">
                   <Radio.Indicator iconColor="white" color="blue.9" />
-                  <Text size="sm">{stream}</Text>
+                  <Text size="sm">{stream.name}</Text>
                 </Group>
               </Radio.Card>
             ))}
@@ -397,35 +404,35 @@ export function GeneralInformation() {
               <Select
                 label="For 1st – 8th class"
                 placeholder="Select"
-                data={curriculumOptions}
+                data={affiliatingBoardOptions}
                 value={formData.curriculum1To8}
                 onChange={(val) => updateField('curriculum1To8', val)}
               />
               <Select
                 label="For 9th – 10th class"
                 placeholder="Select"
-                data={curriculumOptions}
+                data={affiliatingBoardOptions}
                 value={formData.curriculum9To10}
                 onChange={(val) => updateField('curriculum9To10', val)}
               />
               <Select
                 label="For 11th – 12th class"
                 placeholder="Select"
-                data={curriculumOptions}
+                data={affiliatingBoardOptions}
                 value={formData.curriculum11To12}
                 onChange={(val) => updateField('curriculum11To12', val)}
               />
               <Select
                 label="For 1st – 12th class"
                 placeholder="Select"
-                data={curriculumOptions}
+                data={affiliatingBoardOptions}
                 value={formData.curriculum1To12}
                 onChange={(val) => updateField('curriculum1To12', val)}
               />
               <Select
                 label="For 1st – 10th class"
                 placeholder="Select"
-                data={curriculumOptions}
+                data={affiliatingBoardOptions}
                 value={formData.curriculum1To10}
                 onChange={(val) => updateField('curriculum1To10', val)}
               />

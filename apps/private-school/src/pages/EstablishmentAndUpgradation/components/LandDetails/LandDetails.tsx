@@ -12,15 +12,22 @@ import {
   Title,
 } from '@mantine/core';
 import FormSectionTitle from '../../../../common/components/FormSectionTitle/FormSectionTitle';
-import { districts, ownershipTypes, yesNoOptions } from '../../data/options';
+import {
+  ownershipTypes,
+  toSelectOptions,
+  yesNoOptions,
+} from '../../data/options';
 import './LandDetails.css';
+import { useAppDispatch, useAppSelector } from '../../../../redux/hooks';
+import { useEffect, useMemo } from 'react';
+import { fetchDistricts } from '../../../../redux/auth/authSlice';
 
 /* Sub-heading with a letter badge, e.g. "a  Lessor Details" */
 function SubTitle({ letter, title }: { letter: string; title: string }) {
   return (
     <Group gap="xs">
       <Box className="land-details__badge">{letter}</Box>
-      <Text fw={700} size='sm' c="var(--p-navy)">
+      <Text fw={700} size="sm" c="var(--p-navy)">
         {title}
       </Text>
     </Group>
@@ -45,6 +52,15 @@ const landQuestions = [
 
 /* Step 4 of Form-I: Land Details */
 export function LandDetails() {
+  const dispatch = useAppDispatch();
+  const { districts } = useAppSelector((state) => state.auth);
+  useEffect(() => {
+    dispatch(fetchDistricts(Number(6)));
+  }, [dispatch]);
+  const districtOptions = useMemo(
+    () => toSelectOptions(districts),
+    [districts]
+  );
   return (
     <Stack gap="lg">
       {/* Heading */}
@@ -128,7 +144,7 @@ export function LandDetails() {
             <Select
               label="District"
               placeholder="Select"
-              data={districts}
+              data={districtOptions}
               withAsterisk
             />
             <TextInput
