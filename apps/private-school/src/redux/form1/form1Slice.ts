@@ -1,11 +1,38 @@
-import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import {
+  createAsyncThunk,
+  createSlice,
+  PayloadAction,
+  ThunkDispatch,
+  UnknownAction,
+} from '@reduxjs/toolkit';
+import {
+  FetchForm1MasterParams,
   Form1HeadsData,
+  Form1MasterData,
+  Form1MasterKey,
   Form1State,
   GenericApiResponse,
   MasterDropdownItem,
+  SaveGeneralDetailsPayload,
 } from './form1Types';
 import { apiInstance } from '../api';
+
+const MASTER_ENDPOINTS: Record<Form1MasterKey, string> = {
+  applicationTypes: '/Form1/GetApplicationType',
+  schoolStages: '/Form1/GetSchoolStages',
+  grantAuthorities: '/Form1/GetGrantAuthorities',
+  schoolTypes: '/Form1/GetSchoolType',
+  affiliatingBoards: '/Form1/GetAffiliatingBoards',
+  areaTypes: '/Form1/GetAreaType',
+  moiList: '/Form1/GetMOI',
+  schoolResidentialDays: '/Form1/GetSchoolResidentialDay',
+  classRanges: '/Form1/GetClassRange',
+  extendedYesNo: '/Form1/GetExtendedYesNo',
+  ownerTypes: '/Form1/GetOwnerType',
+  form1Heads: '/Form1/GetForm1Heads',
+};
+
+const ALL_MASTER_KEYS = Object.keys(MASTER_ENDPOINTS) as Form1MasterKey[];
 
 const extractErrorMessage = (error: unknown, fallback: string): string => {
   const err = error as {
@@ -44,330 +71,177 @@ const extractErrorMessage = (error: unknown, fallback: string): string => {
   );
 };
 
-// 1. GET Application Types: /Form1/GetApplicationType
-export const fetchApplicationTypes = createAsyncThunk<
-  MasterDropdownItem[],
+interface SetSingleMasterPayload<K extends Form1MasterKey = Form1MasterKey> {
+  key: K;
+  data: Form1MasterData[K];
+}
+
+export const fetchForm1Master = createAsyncThunk<
   void,
-  { rejectValue: string }
->('form1/fetchApplicationTypes', async (_, { rejectWithValue }) => {
-  try {
-    const response = await apiInstance.get<
-      GenericApiResponse<MasterDropdownItem[]>
-    >('/Form1/GetApplicationType');
-    if (response.data?.status === false) {
+  FetchForm1MasterParams | Form1MasterKey | Form1MasterKey[] | void,
+  { state: { form1: Form1State }; rejectValue: string }
+>(
+  'form1/fetchForm1Master',
+  async (arg, { dispatch, getState, rejectWithValue }) => {
+    const { form1 } = getState();
+
+    let targetKeys: Form1MasterKey[] = ALL_MASTER_KEYS;
+    let forceRefresh = false;
+
+    if (typeof arg === 'string') {
+      targetKeys = [arg];
+    } else if (Array.isArray(arg)) {
+      targetKeys = arg;
+    } else if (arg && typeof arg === 'object') {
+      forceRefresh = Boolean(arg.forceRefresh);
+      if (arg.keys) {
+        targetKeys = Array.isArray(arg.keys) ? arg.keys : [arg.keys];
+      }
+    }
+
+    const keysToFetch = targetKeys.filter((key) => {
+      if (form1.loadingByKey[key]) return false;
+      if (forceRefresh) return true;
+
+      if (key === 'form1Heads') {
+        return form1.form1Heads === null;
+      }
+      return form1[key].length === 0;
+    });
+
+    if (keysToFetch.length === 0) {
+      return;
+    }
+
+    dispatch(setKeysLoading({ keys: keysToFetch, isLoading: true }));
+
+    const errors: string[] = [];
+
+    await Promise.allSettled(
+      keysToFetch.map(async (key) => {
+        try {
+          const endpoint = MASTER_ENDPOINTS[key];
+          const response = await apiInstance.get<GenericApiResponse<unknown>>(
+            endpoint
+          );
+
+          if (response.data?.status === false) {
+            throw new Error(response.data?.message || `Failed to load ${key}`);
+          }
+
+          const rawData = response.data?.response;
+
+          if (key === 'form1Heads') {
+            const heads = rawData as Form1HeadsData | null;
+            const formattedHeads: Form1HeadsData | null =
+              heads && typeof heads === 'object'
+                ? {
+                    percentage: heads.percentage ?? 0,
+                    lastUpdated: heads.lastUpdated ?? '',
+                    sideBarHeads: Array.isArray(heads.sideBarHeads)
+                      ? heads.sideBarHeads
+                      : [],
+                  }
+                : null;
+
+            dispatch(
+              setSingleMasterData({ key: 'form1Heads', data: formattedHeads })
+            );
+          } else {
+            const list = Array.isArray(rawData)
+              ? (rawData as MasterDropdownItem[])
+              : [];
+            dispatch(setSingleMasterData({ key, data: list }));
+          }
+        } catch (err) {
+          errors.push(extractErrorMessage(err, `Failed to load ${key}`));
+        } finally {
+          dispatch(setKeysLoading({ keys: [key], isLoading: false }));
+        }
+      })
+    );
+
+    if (errors.length > 0) {
+      return rejectWithValue(errors[0]);
+    }
+
+    return;
+  }
+);
+
+export const saveForm1GeneralDetails = createAsyncThunk<
+  { message: string; appId: number },
+  SaveGeneralDetailsPayload,
+  {
+    state: { form1: Form1State };
+    dispatch: ThunkDispatch<{ form1: Form1State }, unknown, UnknownAction>;
+    rejectValue: string;
+  }
+>(
+  'form1/saveGeneralDetails',
+  async (payload, { dispatch, rejectWithValue }) => {
+    try {
+      const response = await apiInstance.post<
+        GenericApiResponse<{ appId?: number; id?: number } | number | null>
+      >('/Form1/SaveGeneralDetails', payload);
+
+      if (response.data?.status === false) {
+        return rejectWithValue(
+          response.data?.message || 'Failed to save General Details'
+        );
+      }
+
+      const resData = response.data?.response;
+      let extractedId = 0;
+
+      if (typeof resData === 'number') {
+        extractedId = resData;
+      } else if (
+        typeof resData === 'string' &&
+        !Number.isNaN(Number(resData))
+      ) {
+        extractedId = Number(resData);
+      } else if (typeof resData === 'object' && resData !== null) {
+        extractedId = Number(resData.appId ?? resData.id ?? 0);
+      }
+
+      const finalAppId = extractedId > 0 ? extractedId : payload.appId;
+
+      if (!finalAppId || finalAppId <= 0) {
+        return rejectWithValue(
+          'Application ID was not returned from the server. Please try again.'
+        );
+      }
+
+      dispatch(fetchForm1Master({ keys: 'form1Heads', forceRefresh: true }));
+
+      return {
+        message:
+          response.data?.message || 'General Details saved successfully.',
+        appId: finalAppId,
+      };
+    } catch (err) {
       return rejectWithValue(
-        response.data?.message || 'Failed to load application types'
+        extractErrorMessage(err, 'Failed to save General Details')
       );
     }
-    return Array.isArray(response.data?.response) ? response.data.response : [];
-  } catch (error: unknown) {
-    return rejectWithValue(
-      extractErrorMessage(error, 'Failed to load application types')
-    );
   }
-});
+);
 
-// 2. GET School Stages: /Form1/GetSchoolStages
-export const fetchSchoolStages = createAsyncThunk<
-  MasterDropdownItem[],
-  void,
-  { rejectValue: string }
->('form1/fetchSchoolStages', async (_, { rejectWithValue }) => {
-  try {
-    const response = await apiInstance.get<
-      GenericApiResponse<MasterDropdownItem[]>
-    >('/Form1/GetSchoolStages');
-    if (response.data?.status === false) {
-      return rejectWithValue(
-        response.data?.message || 'Failed to load school stages'
-      );
-    }
-    return Array.isArray(response.data?.response) ? response.data.response : [];
-  } catch (error: unknown) {
-    return rejectWithValue(
-      extractErrorMessage(error, 'Failed to load school stages')
-    );
-  }
-});
-
-// 3. GET Grant Authorities: /Form1/GetGrantAuthorities
-export const fetchGrantAuthorities = createAsyncThunk<
-  MasterDropdownItem[],
-  void,
-  { rejectValue: string }
->('form1/fetchGrantAuthorities', async (_, { rejectWithValue }) => {
-  try {
-    const response = await apiInstance.get<
-      GenericApiResponse<MasterDropdownItem[]>
-    >('/Form1/GetGrantAuthorities');
-    if (response.data?.status === false) {
-      return rejectWithValue(
-        response.data?.message || 'Failed to load grant authorities'
-      );
-    }
-    return Array.isArray(response.data?.response) ? response.data.response : [];
-  } catch (error: unknown) {
-    return rejectWithValue(
-      extractErrorMessage(error, 'Failed to load grant authorities')
-    );
-  }
-});
-
-// 4. GET School Types: /Form1/GetSchoolType
-export const fetchSchoolTypes = createAsyncThunk<
-  MasterDropdownItem[],
-  void,
-  { rejectValue: string }
->('form1/fetchSchoolTypes', async (_, { rejectWithValue }) => {
-  try {
-    const response = await apiInstance.get<
-      GenericApiResponse<MasterDropdownItem[]>
-    >('/Form1/GetSchoolType');
-    if (response.data?.status === false) {
-      return rejectWithValue(
-        response.data?.message || 'Failed to load school types'
-      );
-    }
-    return Array.isArray(response.data?.response) ? response.data.response : [];
-  } catch (error: unknown) {
-    return rejectWithValue(
-      extractErrorMessage(error, 'Failed to load school types')
-    );
-  }
-});
-
-// 5. GET Affiliating Boards: /Form1/GetAffiliatingBoards
-export const fetchAffiliatingBoards = createAsyncThunk<
-  MasterDropdownItem[],
-  void,
-  { rejectValue: string }
->('form1/fetchAffiliatingBoards', async (_, { rejectWithValue }) => {
-  try {
-    const response = await apiInstance.get<
-      GenericApiResponse<MasterDropdownItem[]>
-    >('/Form1/GetAffiliatingBoards');
-    if (response.data?.status === false) {
-      return rejectWithValue(
-        response.data?.message || 'Failed to load affiliating boards'
-      );
-    }
-    return Array.isArray(response.data?.response) ? response.data.response : [];
-  } catch (error: unknown) {
-    return rejectWithValue(
-      extractErrorMessage(error, 'Failed to load affiliating boards')
-    );
-  }
-});
-
-// 6. GET Area Types: /Form1/GetAreaType
-export const fetchAreaTypes = createAsyncThunk<
-  MasterDropdownItem[],
-  void,
-  { rejectValue: string }
->('form1/fetchAreaTypes', async (_, { rejectWithValue }) => {
-  try {
-    const response = await apiInstance.get<
-      GenericApiResponse<MasterDropdownItem[]>
-    >('/Form1/GetAreaType');
-    if (response.data?.status === false) {
-      return rejectWithValue(
-        response.data?.message || 'Failed to load area types'
-      );
-    }
-    return Array.isArray(response.data?.response) ? response.data.response : [];
-  } catch (error: unknown) {
-    return rejectWithValue(
-      extractErrorMessage(error, 'Failed to load area types')
-    );
-  }
-});
-
-// 7. GET Medium of Instruction (MOI): /Form1/GetMOI
-export const fetchMOI = createAsyncThunk<
-  MasterDropdownItem[],
-  void,
-  { rejectValue: string }
->('form1/fetchMOI', async (_, { rejectWithValue }) => {
-  try {
-    const response = await apiInstance.get<
-      GenericApiResponse<MasterDropdownItem[]>
-    >('/Form1/GetMOI');
-    if (response.data?.status === false) {
-      return rejectWithValue(response.data?.message || 'Failed to load MOI');
-    }
-    return Array.isArray(response.data?.response) ? response.data.response : [];
-  } catch (error: unknown) {
-    return rejectWithValue(extractErrorMessage(error, 'Failed to load MOI'));
-  }
-});
-
-// 8. GET School Residential / Day: /Form1/GetSchoolResidentialDay
-export const fetchSchoolResidentialDay = createAsyncThunk<
-  MasterDropdownItem[],
-  void,
-  { rejectValue: string }
->('form1/fetchSchoolResidentialDay', async (_, { rejectWithValue }) => {
-  try {
-    const response = await apiInstance.get<
-      GenericApiResponse<MasterDropdownItem[]>
-    >('/Form1/GetSchoolResidentialDay');
-    if (response.data?.status === false) {
-      return rejectWithValue(
-        response.data?.message || 'Failed to load school residential/day types'
-      );
-    }
-    return Array.isArray(response.data?.response) ? response.data.response : [];
-  } catch (error: unknown) {
-    return rejectWithValue(
-      extractErrorMessage(error, 'Failed to load school residential/day types')
-    );
-  }
-});
-
-// 9. GET Class Range: /Form1/GetClassRange
-export const fetchClassRange = createAsyncThunk<
-  MasterDropdownItem[],
-  void,
-  { rejectValue: string }
->('form1/fetchClassRange', async (_, { rejectWithValue }) => {
-  try {
-    const response = await apiInstance.get<
-      GenericApiResponse<MasterDropdownItem[]>
-    >('/Form1/GetClassRange');
-    if (response.data?.status === false) {
-      return rejectWithValue(
-        response.data?.message || 'Failed to load class ranges'
-      );
-    }
-    return Array.isArray(response.data?.response) ? response.data.response : [];
-  } catch (error: unknown) {
-    return rejectWithValue(
-      extractErrorMessage(error, 'Failed to load class ranges')
-    );
-  }
-});
-
-// 10. GET Extended Yes/No: /Form1/GetExtendedYesNo
-export const fetchExtendedYesNo = createAsyncThunk<
-  MasterDropdownItem[],
-  void,
-  { rejectValue: string }
->('form1/fetchExtendedYesNo', async (_, { rejectWithValue }) => {
-  try {
-    const response = await apiInstance.get<
-      GenericApiResponse<MasterDropdownItem[]>
-    >('/Form1/GetExtendedYesNo');
-    if (response.data?.status === false) {
-      return rejectWithValue(
-        response.data?.message || 'Failed to load extended yes/no options'
-      );
-    }
-    return Array.isArray(response.data?.response) ? response.data.response : [];
-  } catch (error: unknown) {
-    return rejectWithValue(
-      extractErrorMessage(error, 'Failed to load extended yes/no options')
-    );
-  }
-});
-
-// 11. GET Form1 Heads: /Form1/GetForm1Heads
-// Note: Is API ka response ek object hai: { percentage, lastUpdated, sideBarHeads: [...] }
-export const fetchForm1Heads = createAsyncThunk<
-  Form1HeadsData | null,
-  void,
-  { rejectValue: string }
->('form1/fetchForm1Heads', async (_, { rejectWithValue }) => {
-  try {
-    const response = await apiInstance.get<GenericApiResponse<Form1HeadsData>>(
-      '/Form1/GetForm1Heads'
-    );
-    if (response.data?.status === false) {
-      return rejectWithValue(
-        response.data?.message || 'Failed to load Form 1 heads'
-      );
-    }
-    const data = response.data?.response;
-    if (!data || typeof data !== 'object') {
-      return null;
-    }
-    return {
-      percentage: data.percentage ?? 0,
-      lastUpdated: data.lastUpdated ?? '',
-      sideBarHeads: Array.isArray(data.sideBarHeads) ? data.sideBarHeads : [],
-    };
-  } catch (error: unknown) {
-    return rejectWithValue(
-      extractErrorMessage(error, 'Failed to load Form 1 heads')
-    );
-  }
-});
-
-// Fetch All 11 Master APIs in Parallel (with Smart Cache)
-export const fetchAllForm1Masters = createAsyncThunk<
-  void,
-  { forceRefresh?: boolean } | void,
-  { state: { form1: Form1State } }
->('form1/fetchAllForm1Masters', async (arg, { dispatch, getState }) => {
-  const force = arg && typeof arg === 'object' ? arg.forceRefresh : false;
-  const { form1 } = getState();
-
-  const tasks: Promise<unknown>[] = [];
-
-  if (
-    force ||
-    (form1.applicationTypes.length === 0 && !form1.applicationTypesLoading)
-  ) {
-    tasks.push(dispatch(fetchApplicationTypes()));
-  }
-  if (
-    force ||
-    (form1.schoolStages.length === 0 && !form1.schoolStagesLoading)
-  ) {
-    tasks.push(dispatch(fetchSchoolStages()));
-  }
-  if (
-    force ||
-    (form1.grantAuthorities.length === 0 && !form1.grantAuthoritiesLoading)
-  ) {
-    tasks.push(dispatch(fetchGrantAuthorities()));
-  }
-  if (force || (form1.schoolTypes.length === 0 && !form1.schoolTypesLoading)) {
-    tasks.push(dispatch(fetchSchoolTypes()));
-  }
-  if (
-    force ||
-    (form1.affiliatingBoards.length === 0 && !form1.affiliatingBoardsLoading)
-  ) {
-    tasks.push(dispatch(fetchAffiliatingBoards()));
-  }
-  if (force || (form1.areaTypes.length === 0 && !form1.areaTypesLoading)) {
-    tasks.push(dispatch(fetchAreaTypes()));
-  }
-  if (force || (form1.moiList.length === 0 && !form1.moiLoading)) {
-    tasks.push(dispatch(fetchMOI()));
-  }
-  if (
-    force ||
-    (form1.schoolResidentialDays.length === 0 &&
-      !form1.schoolResidentialDaysLoading)
-  ) {
-    tasks.push(dispatch(fetchSchoolResidentialDay()));
-  }
-  if (force || (form1.classRanges.length === 0 && !form1.classRangesLoading)) {
-    tasks.push(dispatch(fetchClassRange()));
-  }
-  if (
-    force ||
-    (form1.extendedYesNo.length === 0 && !form1.extendedYesNoLoading)
-  ) {
-    tasks.push(dispatch(fetchExtendedYesNo()));
-  }
-  if (force || (!form1.form1Heads && !form1.form1HeadsLoading)) {
-    tasks.push(dispatch(fetchForm1Heads()));
-  }
-
-  await Promise.allSettled(tasks);
-});
+const initialLoadingByKey: Record<Form1MasterKey, boolean> = {
+  applicationTypes: false,
+  schoolStages: false,
+  grantAuthorities: false,
+  schoolTypes: false,
+  affiliatingBoards: false,
+  areaTypes: false,
+  moiList: false,
+  schoolResidentialDays: false,
+  classRanges: false,
+  extendedYesNo: false,
+  ownerTypes: false,
+  form1Heads: false,
+};
 
 const initialState: Form1State = {
   applicationTypes: [],
@@ -380,214 +254,90 @@ const initialState: Form1State = {
   schoolResidentialDays: [],
   classRanges: [],
   extendedYesNo: [],
+  ownerTypes: [],
   form1Heads: null,
 
-  applicationTypesLoading: false,
-  schoolStagesLoading: false,
-  grantAuthoritiesLoading: false,
-  schoolTypesLoading: false,
-  affiliatingBoardsLoading: false,
-  areaTypesLoading: false,
-  moiLoading: false,
-  schoolResidentialDaysLoading: false,
-  classRangesLoading: false,
-  extendedYesNoLoading: false,
-  form1HeadsLoading: false,
-
+  loadingByKey: { ...initialLoadingByKey },
   loading: false,
   error: null,
+
+  savingGeneralDetails: false,
+  saveGeneralDetailsError: null,
+  saveGeneralDetailsSuccess: null,
+  savedAppId: null,
 };
 
 const form1Slice = createSlice({
   name: 'form1',
   initialState,
   reducers: {
+    setSingleMasterData: (
+      state,
+      action: PayloadAction<SetSingleMasterPayload>
+    ) => {
+      const { key, data } = action.payload;
+      (state[key] as Form1MasterData[typeof key]) = data;
+    },
+    setKeysLoading: (
+      state,
+      action: PayloadAction<{ keys: Form1MasterKey[]; isLoading: boolean }>
+    ) => {
+      const { keys, isLoading } = action.payload;
+      keys.forEach((key) => {
+        state.loadingByKey[key] = isLoading;
+      });
+    },
+    setSavedAppId: (state, action: PayloadAction<number | null>) => {
+      state.savedAppId = action.payload;
+    },
     clearForm1Error: (state) => {
       state.error = null;
+    },
+    resetSaveGeneralDetailsStatus: (state) => {
+      state.saveGeneralDetailsError = null;
+      state.saveGeneralDetailsSuccess = null;
     },
     resetForm1State: () => initialState,
   },
   extraReducers: (builder) => {
     builder
-      // 1. Application Types
-      .addCase(fetchApplicationTypes.pending, (state) => {
-        state.applicationTypesLoading = true;
-        state.error = null;
-      })
-      .addCase(fetchApplicationTypes.fulfilled, (state, action) => {
-        state.applicationTypesLoading = false;
-        state.applicationTypes = action.payload;
-      })
-      .addCase(fetchApplicationTypes.rejected, (state, action) => {
-        state.applicationTypesLoading = false;
-        state.applicationTypes = [];
-        state.error = action.payload || 'Failed to load application types';
-      })
-
-      // 2. School Stages
-      .addCase(fetchSchoolStages.pending, (state) => {
-        state.schoolStagesLoading = true;
-        state.error = null;
-      })
-      .addCase(fetchSchoolStages.fulfilled, (state, action) => {
-        state.schoolStagesLoading = false;
-        state.schoolStages = action.payload;
-      })
-      .addCase(fetchSchoolStages.rejected, (state, action) => {
-        state.schoolStagesLoading = false;
-        state.schoolStages = [];
-        state.error = action.payload || 'Failed to load school stages';
-      })
-
-      // 3. Grant Authorities
-      .addCase(fetchGrantAuthorities.pending, (state) => {
-        state.grantAuthoritiesLoading = true;
-        state.error = null;
-      })
-      .addCase(fetchGrantAuthorities.fulfilled, (state, action) => {
-        state.grantAuthoritiesLoading = false;
-        state.grantAuthorities = action.payload;
-      })
-      .addCase(fetchGrantAuthorities.rejected, (state, action) => {
-        state.grantAuthoritiesLoading = false;
-        state.grantAuthorities = [];
-        state.error = action.payload || 'Failed to load grant authorities';
-      })
-
-      // 4. School Types
-      .addCase(fetchSchoolTypes.pending, (state) => {
-        state.schoolTypesLoading = true;
-        state.error = null;
-      })
-      .addCase(fetchSchoolTypes.fulfilled, (state, action) => {
-        state.schoolTypesLoading = false;
-        state.schoolTypes = action.payload;
-      })
-      .addCase(fetchSchoolTypes.rejected, (state, action) => {
-        state.schoolTypesLoading = false;
-        state.schoolTypes = [];
-        state.error = action.payload || 'Failed to load school types';
-      })
-
-      // 5. Affiliating Boards
-      .addCase(fetchAffiliatingBoards.pending, (state) => {
-        state.affiliatingBoardsLoading = true;
-        state.error = null;
-      })
-      .addCase(fetchAffiliatingBoards.fulfilled, (state, action) => {
-        state.affiliatingBoardsLoading = false;
-        state.affiliatingBoards = action.payload;
-      })
-      .addCase(fetchAffiliatingBoards.rejected, (state, action) => {
-        state.affiliatingBoardsLoading = false;
-        state.affiliatingBoards = [];
-        state.error = action.payload || 'Failed to load affiliating boards';
-      })
-
-      // 6. Area Types
-      .addCase(fetchAreaTypes.pending, (state) => {
-        state.areaTypesLoading = true;
-        state.error = null;
-      })
-      .addCase(fetchAreaTypes.fulfilled, (state, action) => {
-        state.areaTypesLoading = false;
-        state.areaTypes = action.payload;
-      })
-      .addCase(fetchAreaTypes.rejected, (state, action) => {
-        state.areaTypesLoading = false;
-        state.areaTypes = [];
-        state.error = action.payload || 'Failed to load area types';
-      })
-
-      // 7. MOI
-      .addCase(fetchMOI.pending, (state) => {
-        state.moiLoading = true;
-        state.error = null;
-      })
-      .addCase(fetchMOI.fulfilled, (state, action) => {
-        state.moiLoading = false;
-        state.moiList = action.payload;
-      })
-      .addCase(fetchMOI.rejected, (state, action) => {
-        state.moiLoading = false;
-        state.moiList = [];
-        state.error = action.payload || 'Failed to load MOI';
-      })
-
-      // 8. School Residential Day
-      .addCase(fetchSchoolResidentialDay.pending, (state) => {
-        state.schoolResidentialDaysLoading = true;
-        state.error = null;
-      })
-      .addCase(fetchSchoolResidentialDay.fulfilled, (state, action) => {
-        state.schoolResidentialDaysLoading = false;
-        state.schoolResidentialDays = action.payload;
-      })
-      .addCase(fetchSchoolResidentialDay.rejected, (state, action) => {
-        state.schoolResidentialDaysLoading = false;
-        state.schoolResidentialDays = [];
-        state.error =
-          action.payload || 'Failed to load school residential/day types';
-      })
-
-      // 9. Class Range
-      .addCase(fetchClassRange.pending, (state) => {
-        state.classRangesLoading = true;
-        state.error = null;
-      })
-      .addCase(fetchClassRange.fulfilled, (state, action) => {
-        state.classRangesLoading = false;
-        state.classRanges = action.payload;
-      })
-      .addCase(fetchClassRange.rejected, (state, action) => {
-        state.classRangesLoading = false;
-        state.classRanges = [];
-        state.error = action.payload || 'Failed to load class ranges';
-      })
-
-      // 10. Extended Yes/No
-      .addCase(fetchExtendedYesNo.pending, (state) => {
-        state.extendedYesNoLoading = true;
-        state.error = null;
-      })
-      .addCase(fetchExtendedYesNo.fulfilled, (state, action) => {
-        state.extendedYesNoLoading = false;
-        state.extendedYesNo = action.payload;
-      })
-      .addCase(fetchExtendedYesNo.rejected, (state, action) => {
-        state.extendedYesNoLoading = false;
-        state.extendedYesNo = [];
-        state.error = action.payload || 'Failed to load extended yes/no options';
-      })
-
-      // 11. Form1 Heads
-      .addCase(fetchForm1Heads.pending, (state) => {
-        state.form1HeadsLoading = true;
-        state.error = null;
-      })
-      .addCase(fetchForm1Heads.fulfilled, (state, action) => {
-        state.form1HeadsLoading = false;
-        state.form1Heads = action.payload;
-      })
-      .addCase(fetchForm1Heads.rejected, (state, action) => {
-        state.form1HeadsLoading = false;
-        state.form1Heads = null;
-        state.error = action.payload || 'Failed to load Form 1 heads';
-      })
-
-      // All Masters Parallel Fetch
-      .addCase(fetchAllForm1Masters.pending, (state) => {
+      .addCase(fetchForm1Master.pending, (state) => {
         state.loading = true;
         state.error = null;
       })
-      .addCase(fetchAllForm1Masters.fulfilled, (state) => {
+      .addCase(fetchForm1Master.fulfilled, (state) => {
         state.loading = false;
       })
-      .addCase(fetchAllForm1Masters.rejected, (state) => {
+      .addCase(fetchForm1Master.rejected, (state, action) => {
         state.loading = false;
+        state.error = action.payload || 'Failed to load Form 1 master data';
+      })
+
+      .addCase(saveForm1GeneralDetails.pending, (state) => {
+        state.savingGeneralDetails = true;
+        state.saveGeneralDetailsError = null;
+        state.saveGeneralDetailsSuccess = null;
+      })
+      .addCase(saveForm1GeneralDetails.fulfilled, (state, action) => {
+        state.savingGeneralDetails = false;
+        state.saveGeneralDetailsSuccess = action.payload.message;
+        state.savedAppId = action.payload.appId;
+      })
+      .addCase(saveForm1GeneralDetails.rejected, (state, action) => {
+        state.savingGeneralDetails = false;
+        state.saveGeneralDetailsError =
+          action.payload || 'Failed to save General Details';
       });
   },
 });
 
-export const { clearForm1Error, resetForm1State } = form1Slice.actions;
+export const {
+  setSingleMasterData,
+  setKeysLoading,
+  setSavedAppId,
+  clearForm1Error,
+  resetSaveGeneralDetailsStatus,
+  resetForm1State,
+} = form1Slice.actions;
+
 export default form1Slice.reducer;

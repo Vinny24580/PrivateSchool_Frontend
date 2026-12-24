@@ -1,13 +1,17 @@
+import { useRef } from 'react';
 import ApplicationFormLayout from '../../common/components/ApplicationFormLayout/ApplicationFormLayout';
 import StepPlaceholder from '../../common/components/StepPlaceholder/StepPlaceholder';
 import { useFormSteps } from '../../common/hooks/useFormSteps';
+import { useAppSelector } from '../../redux/hooks';
 import BuildingDetails from './components/BuildingDetails/BuildingDetails';
 import ClassRoomDetails from './components/ClassRoomDetails/ClassRoomDetails';
 import CommitteeMembers from './components/CommitteeMembers/CommitteeMembers';
 import Enclosures from './components/Enclosures/Enclosures';
 import FeeDetails from './components/FeeDetails/FeeDetails';
 import FeeStructure from './components/FeeStructure/FeeStructure';
-import GeneralInformation from './components/GeneralInformation/GeneralInformation';
+import GeneralInformation, {
+  GeneralInformationRef,
+} from './components/GeneralInformation/GeneralInformation';
 import LandDetails from './components/LandDetails/LandDetails';
 import ManagingCommittee from './components/ManagingCommittee/ManagingCommittee';
 import StaffDetails from './components/StaffDetails/StaffDetails';
@@ -20,9 +24,49 @@ export function EstablishmentAndUpgradation() {
   const { activeIndex, goTo, next, progress } = useFormSteps(steps.length);
   const activeStep = steps[activeIndex];
 
-  /* Add each step here as you build it, keyed by the key in data/steps.ts */
+  const generalInfoRef = useRef<GeneralInformationRef>(null);
+  const { savingGeneralDetails, savedAppId } = useAppSelector(
+    (state) => state.form1
+  );
+
+  // Check karein ki valid appId mil chuka hai ya nahi
+  const hasAppId = Boolean(savedAppId && savedAppId > 0);
+
+  const handleStepChange = (index: number) => {
+    // Jab tak appId na mile, step 0 (General Information) ke alawa kisi tab par na jane dein
+    if (index > 0 && !hasAppId) {
+      return;
+    }
+    goTo(index);
+  };
+
+  const handleSaveAndNext = async () => {
+    if (activeStep.key === 'general' && generalInfoRef.current) {
+      const isSaved = await generalInfoRef.current.submitForm();
+      // Sirf tabhi next tab par jayein jab API save ho aur valid appId mil jaye
+      if (isSaved) {
+        next();
+      }
+      return;
+    }
+
+    if (!hasAppId) {
+      return;
+    }
+
+    next();
+  };
+
+  const handleReset = () => {
+    if (activeStep.key === 'general' && generalInfoRef.current) {
+      generalInfoRef.current.resetForm();
+      return;
+    }
+    goTo(0);
+  };
+
   const stepViews: Record<string, React.ReactNode> = {
-    general: <GeneralInformation />,
+    general: <GeneralInformation ref={generalInfoRef} />,
     'managing-committee': <ManagingCommittee />,
     'committee-members': <CommitteeMembers />,
     'land-details': <LandDetails />,
@@ -43,9 +87,11 @@ export function EstablishmentAndUpgradation() {
       steps={steps}
       activeIndex={activeIndex}
       progress={progress}
-      onStepChange={goTo}
-      onReset={() => goTo(0)}
-      onNext={next}
+      isSaving={savingGeneralDetails}
+      hasAppId={hasAppId}
+      onStepChange={handleStepChange}
+      onReset={handleReset}
+      onNext={handleSaveAndNext}
     >
       {stepViews[activeStep.key] ?? (
         <StepPlaceholder title={activeStep.label} />

@@ -27,7 +27,7 @@ export interface Form1HeadsData {
   sideBarHeads: Form1SideBarHead[];
 }
 
-export interface Form1State {
+export interface Form1MasterData {
   applicationTypes: MasterDropdownItem[];
   schoolStages: MasterDropdownItem[];
   grantAuthorities: MasterDropdownItem[];
@@ -38,22 +38,58 @@ export interface Form1State {
   schoolResidentialDays: MasterDropdownItem[];
   classRanges: MasterDropdownItem[];
   extendedYesNo: MasterDropdownItem[];
+  ownerTypes: MasterDropdownItem[];
   form1Heads: Form1HeadsData | null;
+}
 
-  // Individual Loading States
-  applicationTypesLoading: boolean;
-  schoolStagesLoading: boolean;
-  grantAuthoritiesLoading: boolean;
-  schoolTypesLoading: boolean;
-  affiliatingBoardsLoading: boolean;
-  areaTypesLoading: boolean;
-  moiLoading: boolean;
-  schoolResidentialDaysLoading: boolean;
-  classRangesLoading: boolean;
-  extendedYesNoLoading: boolean;
-  form1HeadsLoading: boolean;
+export type Form1MasterKey = keyof Form1MasterData;
 
-  // Global Loading & Error
+export interface FetchForm1MasterParams {
+  keys?: Form1MasterKey | Form1MasterKey[];
+  forceRefresh?: boolean;
+}
+
+export interface SaveGeneralDetailsPayload {
+  appId: number;
+  priSchoolEstbType: number;
+  nameOfSchool: string;
+  stage: number;
+  classRangeId: number;
+  streams: string;
+  provisionalRecoGrantBy: number;
+  provisionalRecoOrderNo: string | null;
+  provisionalRecoOrderDate: string;
+  cdBlock: string | null;
+  assembConstituency: string;
+  mobile: string;
+  teleNum?: string | null;
+  email: string;
+  address: string;
+  sectorMohalla: string;
+  cityTownVillage: string | null;
+  areaType: number;
+  areaPlotNo: string;
+  districtLgdId: number;
+  typeOfSchool: number;
+  noOfStudents: number;
+  curriType_Class_1_8: number;
+  curriType_Class_9_10: number;
+  curriType_Class_9_12: number;
+  curriType_Class_1_12: number;
+  curriType_Class_1_10: number;
+  affiliatingBoard: number;
+  moi: number;
+  isSchoolDayOrResidential: number;
+  isSchoolUnderMinority: number;
+}
+
+export interface Form1State extends Form1MasterData {
+  loadingByKey: Record<Form1MasterKey, boolean>;
   loading: boolean;
   error: string | null;
+
+  savingGeneralDetails: boolean;
+  saveGeneralDetailsError: string | null;
+  saveGeneralDetailsSuccess: string | null;
+  savedAppId: number | null;
 }

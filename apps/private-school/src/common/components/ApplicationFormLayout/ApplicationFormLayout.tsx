@@ -13,6 +13,7 @@ import {
   Title,
   UnstyledButton,
 } from '@mantine/core';
+import { IconLock } from '@tabler/icons-react';
 import { Link } from 'react-router-dom';
 import type { FormStep } from '../../types/formStep';
 import './ApplicationFormLayout.css';
@@ -37,6 +38,8 @@ export function ApplicationFormLayout({
   steps,
   activeIndex,
   progress,
+  isSaving = false,
+  hasAppId = false,
   onStepChange,
   onReset,
   onNext,
@@ -48,6 +51,8 @@ export function ApplicationFormLayout({
   steps: FormStep[];
   activeIndex: number;
   progress: number;
+  isSaving?: boolean;
+  hasAppId?: boolean;
   onStepChange: (index: number) => void;
   onReset: () => void;
   onNext: () => void;
@@ -131,32 +136,50 @@ export function ApplicationFormLayout({
                   />
 
                   <Stack gap={4} mt="xs">
-                    {steps.map((step, index) => (
-                      <UnstyledButton
-                        key={step.key}
-                        onClick={() => onStepChange(index)}
-                        className={
-                          index === activeIndex
-                            ? 'app-form__step app-form__step--active'
-                            : 'app-form__step'
-                        }
-                      >
-                        <Group gap="sm" wrap="nowrap">
-                          <ThemeIcon
-                            size={26}
-                            radius="md"
-                            className="app-form__step-no"
-                          >
-                            <Text size="sm" fw={600}>
-                              {index + 1}
-                            </Text>
-                          </ThemeIcon>
-                          <Text size="sm" fw={600}>
-                            {step.label}
-                          </Text>
-                        </Group>
-                      </UnstyledButton>
-                    ))}
+                    {steps.map((step, index) => {
+                      const isStepDisabled = index > 0 && !hasAppId;
+
+                      return (
+                        <UnstyledButton
+                          key={step.key}
+                          disabled={isStepDisabled}
+                          onClick={() => {
+                            if (!isStepDisabled) {
+                              onStepChange(index);
+                            }
+                          }}
+                          className={
+                            index === activeIndex
+                              ? 'app-form__step app-form__step--active'
+                              : 'app-form__step'
+                          }
+                          style={{
+                            opacity: isStepDisabled ? 0.5 : 1,
+                            cursor: isStepDisabled ? 'not-allowed' : 'pointer',
+                          }}
+                        >
+                          <Group gap="sm" wrap="nowrap" justify="space-between">
+                            <Group gap="sm" wrap="nowrap">
+                              <ThemeIcon
+                                size={26}
+                                radius="md"
+                                className="app-form__step-no"
+                              >
+                                <Text size="sm" fw={600}>
+                                  {index + 1}
+                                </Text>
+                              </ThemeIcon>
+                              <Text size="sm" fw={600}>
+                                {step.label}
+                              </Text>
+                            </Group>
+                            {isStepDisabled && (
+                              <IconLock size={14} style={{ opacity: 0.7 }} />
+                            )}
+                          </Group>
+                        </UnstyledButton>
+                      );
+                    })}
                   </Stack>
                 </Stack>
               </Paper>
@@ -179,6 +202,7 @@ export function ApplicationFormLayout({
                       to="/applications/new"
                       variant="default"
                       className="app-form__back"
+                      disabled={isSaving}
                     >
                       Back to Applications
                     </Button>
@@ -186,14 +210,15 @@ export function ApplicationFormLayout({
                       variant="light"
                       onClick={onReset}
                       className="app-form__reset"
+                      disabled={isSaving}
                     >
                       Reset
                     </Button>
                   </Group>
                   <Button
                     onClick={onNext}
-                    // className="btn-primary"
                     variant="primary"
+                    loading={isSaving}
                   >
                     Save and Next
                   </Button>

@@ -1,4 +1,4 @@
-import { Route, Routes, useLocation } from 'react-router-dom';
+import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Header, Footer, Topbar } from '@private-school/ui';
 import { Button, createTheme, MantineProvider } from '@mantine/core';
 import MyApplications from '../pages/MyApplications/MyApplications';
@@ -9,6 +9,10 @@ import NoObjectionCertificate from '../pages/NoObjectionCertificate';
 import ReviewOfRecognition from '../pages/ReviewOfRecognition';
 import Login from '../auth/Login/Login';
 import Signup from '../auth/Signup/Signup';
+import { useAppDispatch } from '../redux/hooks';
+import { useEffect } from 'react';
+import { logoutUser } from '../redux/auth/authSlice';
+import { setUnauthorizedHandler } from '../redux/api';
 
 /* One entry per custom Button variant (Mantine --button-* variables) */
 const buttonVariants: Record<string, Record<string, string>> = {
@@ -39,11 +43,21 @@ export const theme = createTheme({
   headings: { fontFamily: 'Inter, sans-serif' },
 });
 
-
 export function App() {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const dispatch = useAppDispatch();
+
   const isPublicPage = pathname === '/' || pathname === '/signup';
 
+  useEffect(() => {
+    const handleLogout = async () => {
+      await dispatch(logoutUser());
+      navigate('/', { replace: true });
+    };
+
+    setUnauthorizedHandler(handleLogout);
+  }, [dispatch, navigate]);
   return (
     <MantineProvider theme={theme}>
       <Topbar />
@@ -59,10 +73,7 @@ export function App() {
         />
         <Route path="/applications/form-2" element={<Recognition />} />
         <Route path="/applications/noc" element={<NoObjectionCertificate />} />
-        <Route
-          path="/applications/review"
-          element={<ReviewOfRecognition />}
-        />
+        <Route path="/applications/review" element={<ReviewOfRecognition />} />
       </Routes>
       <Footer />
     </MantineProvider>
