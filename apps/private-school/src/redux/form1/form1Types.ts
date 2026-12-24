@@ -49,6 +49,11 @@ export interface FetchForm1MasterParams {
   forceRefresh?: boolean;
 }
 
+export interface FetchSectionDetailsParams {
+  appId: number;
+  headCode: string;
+}
+
 export interface SaveGeneralDetailsPayload {
   appId: number;
   priSchoolEstbType: number;
@@ -62,7 +67,7 @@ export interface SaveGeneralDetailsPayload {
   cdBlock: string | null;
   assembConstituency: string;
   mobile: string;
-  teleNum?: string | null;
+  teleNum: string;
   email: string;
   address: string;
   sectorMohalla: string;
@@ -92,4 +97,10 @@ export interface Form1State extends Form1MasterData {
   saveGeneralDetailsError: string | null;
   saveGeneralDetailsSuccess: string | null;
   savedAppId: number | null;
+
+  // Separate dedicated store for active tab's /Form1/GetForm1SectionDetails response
+  activeSectionHeadCode: string | null;
+  activeSectionDetails: unknown | null;
+  loadingSectionDetails: boolean;
+  sectionDetailsError: string | null;
 }

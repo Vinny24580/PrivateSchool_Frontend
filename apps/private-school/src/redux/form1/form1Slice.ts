@@ -7,6 +7,7 @@ import {
 } from '@reduxjs/toolkit';
 import {
   FetchForm1MasterParams,
+  FetchSectionDetailsParams,
   Form1HeadsData,
   Form1MasterData,
   Form1MasterKey,
@@ -133,20 +134,30 @@ export const fetchForm1Master = createAsyncThunk<
 
           if (key === 'form1Heads') {
             const heads = rawData as Form1HeadsData | null;
+            const sideBarHeads = Array.isArray(heads?.sideBarHeads)
+              ? heads.sideBarHeads
+              : [];
+
             const formattedHeads: Form1HeadsData | null =
               heads && typeof heads === 'object'
                 ? {
                     percentage: heads.percentage ?? 0,
                     lastUpdated: heads.lastUpdated ?? '',
-                    sideBarHeads: Array.isArray(heads.sideBarHeads)
-                      ? heads.sideBarHeads
-                      : [],
+                    sideBarHeads,
                   }
                 : null;
 
             dispatch(
               setSingleMasterData({ key: 'form1Heads', data: formattedHeads })
             );
+
+            // Sync savedAppId from form1Heads sideBarHeads if available
+            const headWithAppId = sideBarHeads.find(
+              (h) => h.appId !== null && Number(h.appId) > 0
+            );
+            if (headWithAppId) {
+              dispatch(setSavedAppId(Number(headWithAppId.appId)));
+            }
           } else {
             const list = Array.isArray(rawData)
               ? (rawData as MasterDropdownItem[])
@@ -166,6 +177,47 @@ export const fetchForm1Master = createAsyncThunk<
     }
 
     return;
+  }
+);
+
+// GET /Form1/GetForm1SectionDetails?AppId=26464&headCode=XYZ
+export const fetchForm1SectionDetails = createAsyncThunk<
+  { headCode: string; data: unknown },
+  FetchSectionDetailsParams,
+  { rejectValue: string }
+>(
+  'form1/fetchForm1SectionDetails',
+  async ({ appId, headCode }, { rejectWithValue }) => {
+    try {
+      const response = await apiInstance.get<GenericApiResponse<unknown>>(
+        '/Form1/GetForm1SectionDetails',
+        {
+          params: {
+            AppId: appId,
+            headCode: headCode,
+          },
+        }
+      );
+
+      if (response.data?.status === false) {
+        return rejectWithValue(
+          response.data?.message ||
+            `Failed to fetch section details for ${headCode}`
+        );
+      }
+
+      return {
+        headCode,
+        data: response.data?.response ?? null,
+      };
+    } catch (err) {
+      return rejectWithValue(
+        extractErrorMessage(
+          err,
+          `Failed to fetch section details for ${headCode}`
+        )
+      );
+    }
   }
 );
 
@@ -265,6 +317,11 @@ const initialState: Form1State = {
   saveGeneralDetailsError: null,
   saveGeneralDetailsSuccess: null,
   savedAppId: null,
+
+  activeSectionHeadCode: null,
+  activeSectionDetails: null,
+  loadingSectionDetails: false,
+  sectionDetailsError: null,
 };
 
 const form1Slice = createSlice({
@@ -290,6 +347,12 @@ const form1Slice = createSlice({
     setSavedAppId: (state, action: PayloadAction<number | null>) => {
       state.savedAppId = action.payload;
     },
+    clearActiveSectionDetails: (state) => {
+      state.activeSectionHeadCode = null;
+      state.activeSectionDetails = null;
+      state.sectionDetailsError = null;
+      state.loadingSectionDetails = false;
+    },
     clearForm1Error: (state) => {
       state.error = null;
     },
@@ -301,6 +364,7 @@ const form1Slice = createSlice({
   },
   extraReducers: (builder) => {
     builder
+      // Fetch Master Data
       .addCase(fetchForm1Master.pending, (state) => {
         state.loading = true;
         state.error = null;
@@ -313,6 +377,25 @@ const form1Slice = createSlice({
         state.error = action.payload || 'Failed to load Form 1 master data';
       })
 
+      // Fetch Active Tab Section Details
+      .addCase(fetchForm1SectionDetails.pending, (state, action) => {
+        state.loadingSectionDetails = true;
+        state.sectionDetailsError = null;
+        state.activeSectionHeadCode = action.meta.arg.headCode;
+        state.activeSectionDetails = null;
+      })
+      .addCase(fetchForm1SectionDetails.fulfilled, (state, action) => {
+        state.loadingSectionDetails = false;
+        state.activeSectionHeadCode = action.payload.headCode;
+        state.activeSectionDetails = action.payload.data;
+      })
+      .addCase(fetchForm1SectionDetails.rejected, (state, action) => {
+        state.loadingSectionDetails = false;
+        state.sectionDetailsError =
+          action.payload || 'Failed to load section details';
+      })
+
+      // Save General Details
       .addCase(saveForm1GeneralDetails.pending, (state) => {
         state.savingGeneralDetails = true;
         state.saveGeneralDetailsError = null;
@@ -335,6 +418,7 @@ export const {
   setSingleMasterData,
   setKeysLoading,
   setSavedAppId,
+  clearActiveSectionDetails,
   clearForm1Error,
   resetSaveGeneralDetailsStatus,
   resetForm1State,

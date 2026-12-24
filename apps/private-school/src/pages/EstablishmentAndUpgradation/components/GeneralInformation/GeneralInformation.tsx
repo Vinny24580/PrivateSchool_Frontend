@@ -72,6 +72,40 @@ export interface GeneralInformationRef {
 
 type FormErrors = Partial<Record<keyof GeneralInfoFormValues, string>>;
 
+interface GenInfoApiResponse {
+  AppId?: number;
+  PriSchoolEstbType?: number;
+  NameOfSchool?: string;
+  Stage?: number;
+  ClassRangeId?: number;
+  Streams?: string;
+  ProvisionalRecoGrantBy?: number;
+  ProvisionalRecoOrderNo?: string | null;
+  ProvisionalRecoOrderDate?: string | null;
+  CdBlock?: string | null;
+  AssembConstituency?: string;
+  Mobile?: string;
+  TeleNum?: string | null;
+  Email?: string;
+  Address?: string;
+  SectorMohalla?: string;
+  CityTownVillage?: string | null;
+  AreaType?: number;
+  AreaPlotNo?: string;
+  DistrictLgdId?: number;
+  TypeOfSchool?: number;
+  NoOfStudents?: number;
+  CurriType_Class_1_8?: number;
+  CurriType_Class_9_10?: number;
+  CurriType_Class_9_12?: number;
+  CurriType_Class_1_12?: number;
+  CurriType_Class_1_10?: number;
+  AffiliatingBoard?: number;
+  Moi?: number;
+  IsSchoolDayOrResidential?: number;
+  IsSchoolUnderMinority?: number;
+}
+
 const initialFormState: GeneralInfoFormValues = {
   applicationTypeId: null,
   districtId: null,
@@ -123,6 +157,8 @@ export const GeneralInformation = forwardRef<GeneralInformationRef>(
       loading,
       saveGeneralDetailsError,
       savedAppId,
+      activeSectionHeadCode,
+      activeSectionDetails,
     } = useAppSelector((state) => state.form1);
 
     const { districts } = useAppSelector((state) => state.auth);
@@ -141,6 +177,86 @@ export const GeneralInformation = forwardRef<GeneralInformationRef>(
         dispatch(resetSaveGeneralDetailsStatus());
       };
     }, [dispatch]);
+
+    // Pre-fill form when GenInfo section details arrive from GetForm1SectionDetails
+    useEffect(() => {
+      if (
+        activeSectionHeadCode === 'GenInfo' &&
+        activeSectionDetails &&
+        typeof activeSectionDetails === 'object'
+      ) {
+        const data = activeSectionDetails as GenInfoApiResponse;
+
+        setFormData({
+          applicationTypeId:
+            data.PriSchoolEstbType != null
+              ? String(data.PriSchoolEstbType)
+              : null,
+          districtId:
+            data.DistrictLgdId != null ? String(data.DistrictLgdId) : null,
+          schoolName: data.NameOfSchool ?? '',
+          schoolStageId: data.Stage != null ? String(data.Stage) : null,
+          classRangeId:
+            data.ClassRangeId != null ? String(data.ClassRangeId) : null,
+          orderNo: data.ProvisionalRecoOrderNo ?? '',
+          orderDate: data.ProvisionalRecoOrderDate
+            ? new Date(data.ProvisionalRecoOrderDate)
+            : null,
+          stream: data.Streams ?? '',
+          grantAuthorityId:
+            data.ProvisionalRecoGrantBy != null
+              ? String(data.ProvisionalRecoGrantBy)
+              : null,
+          areaTypeId: data.AreaType != null ? String(data.AreaType) : null,
+          plotNo: data.AreaPlotNo ?? '',
+          address: data.Address ?? '',
+          sectorMohalla: data.SectorMohalla ?? '',
+          cityTownVillage: data.CityTownVillage ?? '',
+          cdBlock: data.CdBlock ?? '',
+          assemblyConstituency: data.AssembConstituency ?? '',
+          telephoneNo: data.TeleNum ?? '',
+          mobileNo: data.Mobile ?? '',
+          emailAddress: data.Email ?? '',
+          schoolTypeId:
+            data.TypeOfSchool != null ? String(data.TypeOfSchool) : null,
+          approxStudents: data.NoOfStudents != null ? data.NoOfStudents : '',
+          affiliatingBoardId:
+            data.AffiliatingBoard != null
+              ? String(data.AffiliatingBoard)
+              : null,
+          curriculum1To8:
+            data.CurriType_Class_1_8 != null
+              ? String(data.CurriType_Class_1_8)
+              : null,
+          curriculum9To10:
+            data.CurriType_Class_9_10 != null
+              ? String(data.CurriType_Class_9_10)
+              : null,
+          curriculum11To12:
+            data.CurriType_Class_9_12 != null
+              ? String(data.CurriType_Class_9_12)
+              : null,
+          curriculum1To12:
+            data.CurriType_Class_1_12 != null
+              ? String(data.CurriType_Class_1_12)
+              : null,
+          curriculum1To10:
+            data.CurriType_Class_1_10 != null
+              ? String(data.CurriType_Class_1_10)
+              : null,
+          moiId: data.Moi != null ? String(data.Moi) : null,
+          residentialDayId:
+            data.IsSchoolDayOrResidential != null
+              ? String(data.IsSchoolDayOrResidential)
+              : null,
+          minoritySchoolId:
+            data.IsSchoolUnderMinority != null
+              ? String(data.IsSchoolUnderMinority)
+              : null,
+        });
+        setErrors({});
+      }
+    }, [activeSectionHeadCode, activeSectionDetails]);
 
     const formatDateForApi = (date: Date | null): string => {
       if (!date) return '';
@@ -227,7 +343,6 @@ export const GeneralInformation = forwardRef<GeneralInformationRef>(
         newErrors.affiliatingBoardId = 'Affiliating board is required';
       }
 
-      // All Curriculum fields are required
       if (!formData.curriculum1To8) {
         newErrors.curriculum1To8 = 'Curriculum Type (Class 1 to 8) is required';
       }
@@ -283,9 +398,7 @@ export const GeneralInformation = forwardRef<GeneralInformationRef>(
           cdBlock: formData.cdBlock.trim() || null,
           assembConstituency: formData.assemblyConstituency.trim(),
           mobile: formData.mobileNo.trim(),
-          teleNum: formData.telephoneNo
-            ? formData.telephoneNo.trim()
-            : null || null,
+          teleNum: formData.telephoneNo ? formData.telephoneNo.trim() : null,
           email: formData.emailAddress.trim(),
           address: formData.address.trim(),
           sectorMohalla: formData.sectorMohalla.trim(),
@@ -476,13 +589,6 @@ export const GeneralInformation = forwardRef<GeneralInformationRef>(
               disabled={loading}
               withAsterisk
             />
-            {/* <TextInput
-              label="Order No."
-              placeholder="Order No."
-              value={formData.orderNo}
-              onChange={(e) => updateField('orderNo', e.currentTarget.value)}
-              error={errors.orderNo}
-            /> */}
             <DatePickerInput
               label="Order Date"
               placeholder="Select Date"
@@ -626,12 +732,11 @@ export const GeneralInformation = forwardRef<GeneralInformationRef>(
             <TextInput
               label="Telephone no. with STD code"
               placeholder="Telephone No."
-              value={formData.telephoneNo}
+              value={formData.telephoneNo ?? ''}
               onChange={(e) =>
                 updateField('telephoneNo', e.currentTarget.value)
               }
               error={errors.telephoneNo}
-              // withAsterisk
             />
             <TextInput
               label="Mobile No."
