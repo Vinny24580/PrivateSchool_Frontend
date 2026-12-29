@@ -17,6 +17,7 @@ import {
   MasterDropdownItem,
   RemoveManagingCommitteeMemberPayload,
   SaveGeneralDetailsPayload,
+  SaveLandDetailsPayload,
   SaveManagingCommitteeMemberPayload,
   SaveManagingCommitteePayload,
 } from './form1Types';
@@ -389,6 +390,48 @@ export const saveForm1ManagingCommittee = createAsyncThunk<
   }
 );
 
+// POST /Form1/SaveLandDetails
+export const saveForm1LandDetails = createAsyncThunk<
+  { message: string },
+  SaveLandDetailsPayload,
+  {
+    state: { form1: Form1State };
+    dispatch: ThunkDispatch<{ form1: Form1State }, unknown, UnknownAction>;
+    rejectValue: string;
+  }
+>('form1/saveLandDetails', async (payload, { dispatch, rejectWithValue }) => {
+  const finalPayload: SaveLandDetailsPayload = {
+    ...payload,
+    appId:
+      payload.appId && payload.appId > 0
+        ? payload.appId
+        : DEFAULT_FALLBACK_APP_ID,
+  };
+
+  try {
+    const response = await apiInstance.post<GenericApiResponse<unknown>>(
+      '/Form1/SaveLandDetails',
+      finalPayload
+    );
+
+    if (response.data?.status === false) {
+      return rejectWithValue(
+        response.data?.message || 'Failed to save Land Details'
+      );
+    }
+
+    dispatch(fetchForm1Master({ keys: 'form1Heads', forceRefresh: true }));
+
+    return {
+      message: response.data?.message || 'Land Details saved successfully.',
+    };
+  } catch (err) {
+    return rejectWithValue(
+      extractErrorMessage(err, 'Failed to save Land Details')
+    );
+  }
+});
+
 // GET /Form1/GetManagingCommitteeMembers?AppId=26464
 export const fetchManagingCommitteeMembers = createAsyncThunk<
   ManagingCommitteeMemberItem[],
@@ -586,6 +629,10 @@ const initialState: Form1State = {
   saveManagingCommitteeError: null,
   saveManagingCommitteeSuccess: null,
 
+  savingLandDetails: false,
+  saveLandDetailsError: null,
+  saveLandDetailsSuccess: null,
+
   committeeMembers: [],
   loadingCommitteeMembers: false,
   committeeMembersError: null,
@@ -642,6 +689,10 @@ const form1Slice = createSlice({
     resetSaveManagingCommitteeStatus: (state) => {
       state.saveManagingCommitteeError = null;
       state.saveManagingCommitteeSuccess = null;
+    },
+    resetSaveLandDetailsStatus: (state) => {
+      state.saveLandDetailsError = null;
+      state.saveLandDetailsSuccess = null;
     },
     resetCommitteeMemberStatus: (state) => {
       state.committeeMemberActionError = null;
@@ -716,6 +767,22 @@ const form1Slice = createSlice({
           action.payload || 'Failed to save Managing Committee details';
       })
 
+      // Save Land Details
+      .addCase(saveForm1LandDetails.pending, (state) => {
+        state.savingLandDetails = true;
+        state.saveLandDetailsError = null;
+        state.saveLandDetailsSuccess = null;
+      })
+      .addCase(saveForm1LandDetails.fulfilled, (state, action) => {
+        state.savingLandDetails = false;
+        state.saveLandDetailsSuccess = action.payload.message;
+      })
+      .addCase(saveForm1LandDetails.rejected, (state, action) => {
+        state.savingLandDetails = false;
+        state.saveLandDetailsError =
+          action.payload || 'Failed to save Land Details';
+      })
+
       // Fetch Managing Committee Members
       .addCase(fetchManagingCommitteeMembers.pending, (state) => {
         state.loadingCommitteeMembers = true;
@@ -776,6 +843,7 @@ export const {
   clearForm1Error,
   resetSaveGeneralDetailsStatus,
   resetSaveManagingCommitteeStatus,
+  resetSaveLandDetailsStatus,
   resetCommitteeMemberStatus,
   resetForm1State,
 } = form1Slice.actions;

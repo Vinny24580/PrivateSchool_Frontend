@@ -125,6 +125,36 @@ export interface RemoveManagingCommitteeMemberPayload {
   psMgmtCommListId: number;
 }
 
+export interface SaveLandDetailsPayload {
+  appId: number;
+  totalArea: number;
+  isPlayground: boolean;
+  playgroundArea: number;
+  playgroundDistance: number;
+  ownerType: number;
+  ownerName: string;
+  isOwnerhipDocAttached: boolean;
+  lessorName: string;
+  address1: string;
+  address2: string;
+  address3: string;
+  country: number;
+  lessorState: number;
+  lessorDistrict: number;
+  lessorZipCode: string;
+  lesseeName: string;
+  isAuhorized: boolean;
+  isResolutionAttached: boolean;
+  khewat: string;
+  khasraNo: string;
+  killa: string;
+  plotNo: string;
+  isOnePatch: boolean;
+  noOfPatch: number;
+  isSizraAttached: boolean;
+  isEaslyApproachable: boolean;
+}
+
 export interface Form1State extends Form1MasterData {
   loadingByKey: Record<Form1MasterKey, boolean>;
   loading: boolean;
@@ -138,6 +168,10 @@ export interface Form1State extends Form1MasterData {
   savingManagingCommittee: boolean;
   saveManagingCommitteeError: string | null;
   saveManagingCommitteeSuccess: string | null;
+
+  savingLandDetails: boolean;
+  saveLandDetailsError: string | null;
+  saveLandDetailsSuccess: string | null;
 
   // Managing Committee Members state
   committeeMembers: ManagingCommitteeMemberItem[];

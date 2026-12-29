@@ -20,7 +20,9 @@ import FeeStructure from './components/FeeStructure/FeeStructure';
 import GeneralInformation, {
   GeneralInformationRef,
 } from './components/GeneralInformation/GeneralInformation';
-import LandDetails from './components/LandDetails/LandDetails';
+import LandDetails, {
+  LandDetailsRef,
+} from './components/LandDetails/LandDetails';
 import ManagingCommittee, {
   ManagingCommitteeRef,
 } from './components/ManagingCommittee/ManagingCommittee';
@@ -72,15 +74,16 @@ export function EstablishmentAndUpgradation() {
   const generalInfoRef = useRef<GeneralInformationRef>(null);
   const managingCommitteeRef = useRef<ManagingCommitteeRef>(null);
   const committeeMembersRef = useRef<CommitteeMembersRef>(null);
+  const landDetailsRef = useRef<LandDetailsRef>(null);
 
   const [canAccessCommitteeMembers, setCanAccessCommitteeMembers] =
     useState<boolean>(false);
-  const [allowedMemberCount, setAllowedMemberCount] = useState<number>(0);
 
   const {
     savingGeneralDetails,
     savingManagingCommittee,
     savingCommitteeMember,
+    savingLandDetails,
     savedAppId,
     form1Heads,
     activeSectionHeadCode,
@@ -104,6 +107,13 @@ export function EstablishmentAndUpgradation() {
   const managingCommitteeHead = useMemo(() => {
     const sideBarHeads = form1Heads?.sideBarHeads ?? [];
     return findHeadForStep(sideBarHeads, 'managing-committee', 1);
+  }, [form1Heads]);
+
+  // Land Details tab ka specific head object
+  const landDetailsHead = useMemo(() => {
+    const sideBarHeads = form1Heads?.sideBarHeads ?? [];
+    const landIdx = steps.findIndex((s) => s.key === 'land-details');
+    return findHeadForStep(sideBarHeads, 'land-details', landIdx !== -1 ? landIdx : 3);
   }, [form1Heads]);
 
   const resolvedAppId = useMemo(() => {
@@ -175,7 +185,6 @@ export function EstablishmentAndUpgradation() {
 
     const isAllowed = isCompoTrue && rawMemberCount > 0;
     setCanAccessCommitteeMembers(isAllowed);
-    setAllowedMemberCount(isAllowed ? rawMemberCount : 0);
   }, [activeSectionDetails, activeSectionHeadCode, mcHeadCode]);
 
   // If user is currently on committee-members and eligibility turns false, redirect safely
@@ -187,9 +196,8 @@ export function EstablishmentAndUpgradation() {
   }, [activeStep.key, canAccessCommitteeMembers, goTo]);
 
   const handleEligibilityChange = useCallback(
-    (isAllowed: boolean, memberCount: number) => {
+    (isAllowed: boolean, _memberCount: number) => {
       setCanAccessCommitteeMembers(isAllowed);
-      setAllowedMemberCount(isAllowed ? memberCount : 0);
     },
     []
   );
@@ -268,6 +276,14 @@ export function EstablishmentAndUpgradation() {
       return;
     }
 
+    if (activeStep.key === 'land-details' && landDetailsRef.current) {
+      const isSaved = await landDetailsRef.current.submitForm();
+      if (isSaved) {
+        next();
+      }
+      return;
+    }
+
     if (!hasAppId) {
       return;
     }
@@ -291,11 +307,18 @@ export function EstablishmentAndUpgradation() {
       committeeMembersRef.current.resetForm();
       return;
     }
+    if (activeStep.key === 'land-details' && landDetailsRef.current) {
+      landDetailsRef.current.resetForm();
+      return;
+    }
     goTo(0);
   };
 
   const isAnyStepSaving =
-    savingGeneralDetails || savingManagingCommittee || savingCommitteeMember;
+    savingGeneralDetails ||
+    savingManagingCommittee ||
+    savingCommitteeMember ||
+    savingLandDetails;
 
   const stepViews: Record<string, React.ReactNode> = {
     general: <GeneralInformation ref={generalInfoRef} />,
@@ -308,14 +331,15 @@ export function EstablishmentAndUpgradation() {
       />
     ),
     'committee-members': (
-      <CommitteeMembers
-        ref={committeeMembersRef}
+      <CommitteeMembers ref={committeeMembersRef} appId={resolvedAppId} />
+    ),
+    'land-details': (
+      <LandDetails
+        ref={landDetailsRef}
         appId={resolvedAppId}
-        // canAddMembers={canAccessCommitteeMembers}
-        // maxMembers={allowedMemberCount}
+        headCode={landDetailsHead?.headCode}
       />
     ),
-    'land-details': <LandDetails />,
     'building-details': <BuildingDetails />,
     'class-rooms': <ClassRoomDetails />,
     'staff-statement': <StaffStatement />,
