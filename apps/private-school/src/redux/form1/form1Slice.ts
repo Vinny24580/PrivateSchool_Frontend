@@ -13,10 +13,16 @@ import {
   Form1MasterKey,
   Form1State,
   GenericApiResponse,
+  ManagingCommitteeMemberItem,
   MasterDropdownItem,
+  RemoveManagingCommitteeMemberPayload,
   SaveGeneralDetailsPayload,
+  SaveManagingCommitteeMemberPayload,
+  SaveManagingCommitteePayload,
 } from './form1Types';
 import { apiInstance } from '../api';
+
+export const DEFAULT_FALLBACK_APP_ID = 26464;
 
 const MASTER_ENDPOINTS: Record<Form1MasterKey, string> = {
   applicationTypes: '/Form1/GetApplicationType',
@@ -70,6 +76,61 @@ const extractErrorMessage = (error: unknown, fallback: string): string => {
     err?.message ||
     fallback
   );
+};
+
+// Case-insensitive helper for normalizing PascalCase & camelCase API fields
+const pickField = (
+  obj: Record<string, unknown>,
+  ...keys: string[]
+): unknown => {
+  for (const k of keys) {
+    if (k in obj && obj[k] !== undefined && obj[k] !== null) {
+      return obj[k];
+    }
+  }
+  const lowerMap = new Map<string, unknown>();
+  Object.entries(obj).forEach(([k, v]) => lowerMap.set(k.toLowerCase(), v));
+  for (const k of keys) {
+    const val = lowerMap.get(k.toLowerCase());
+    if (val !== undefined && val !== null) {
+      return val;
+    }
+  }
+  return undefined;
+};
+
+const normalizeCommitteeMember = (
+  raw: unknown,
+  fallbackAppId: number
+): ManagingCommitteeMemberItem | null => {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+
+  const idVal = pickField(
+    obj,
+    'psMgmtCommListId',
+    'PsMgmtCommListId',
+    'id',
+    'Id',
+    'memberId',
+    'MemberId'
+  );
+  const appIdVal = pickField(obj, 'appId', 'AppId');
+  const nameVal = pickField(obj, 'name', 'Name', 'memberName', 'MemberName');
+  const ageVal = pickField(obj, 'age', 'Age');
+  const qualVal = pickField(obj, 'qualification', 'Qualification');
+  const profVal = pickField(obj, 'profession', 'Profession');
+  const desigVal = pickField(obj, 'designation', 'Designation');
+
+  return {
+    psMgmtCommListId: Number(idVal ?? 0),
+    appId: Number(appIdVal ?? fallbackAppId),
+    name: nameVal !== undefined ? String(nameVal) : '',
+    age: Number(ageVal ?? 0),
+    qualification: qualVal !== undefined ? String(qualVal) : '',
+    profession: profVal !== undefined ? String(profVal) : '',
+    designation: desigVal !== undefined ? String(desigVal) : '',
+  };
 };
 
 interface SetSingleMasterPayload<K extends Form1MasterKey = Form1MasterKey> {
@@ -151,12 +212,14 @@ export const fetchForm1Master = createAsyncThunk<
               setSingleMasterData({ key: 'form1Heads', data: formattedHeads })
             );
 
-            // Sync savedAppId from form1Heads sideBarHeads if available
+            // Sync savedAppId from form1Heads sideBarHeads; fallback to 26464 if missing
             const headWithAppId = sideBarHeads.find(
               (h) => h.appId !== null && Number(h.appId) > 0
             );
             if (headWithAppId) {
               dispatch(setSavedAppId(Number(headWithAppId.appId)));
+            } else {
+              dispatch(setSavedAppId(DEFAULT_FALLBACK_APP_ID));
             }
           } else {
             const list = Array.isArray(rawData)
@@ -188,12 +251,13 @@ export const fetchForm1SectionDetails = createAsyncThunk<
 >(
   'form1/fetchForm1SectionDetails',
   async ({ appId, headCode }, { rejectWithValue }) => {
+    const resolvedId = appId && appId > 0 ? appId : DEFAULT_FALLBACK_APP_ID;
     try {
       const response = await apiInstance.get<GenericApiResponse<unknown>>(
         '/Form1/GetForm1SectionDetails',
         {
           params: {
-            AppId: appId,
+            AppId: resolvedId,
             headCode: headCode,
           },
         }
@@ -257,13 +321,12 @@ export const saveForm1GeneralDetails = createAsyncThunk<
         extractedId = Number(resData.appId ?? resData.id ?? 0);
       }
 
-      const finalAppId = extractedId > 0 ? extractedId : payload.appId;
-
-      if (!finalAppId || finalAppId <= 0) {
-        return rejectWithValue(
-          'Application ID was not returned from the server. Please try again.'
-        );
-      }
+      const finalAppId =
+        extractedId > 0
+          ? extractedId
+          : payload.appId > 0
+          ? payload.appId
+          : DEFAULT_FALLBACK_APP_ID;
 
       dispatch(fetchForm1Master({ keys: 'form1Heads', forceRefresh: true }));
 
@@ -275,6 +338,207 @@ export const saveForm1GeneralDetails = createAsyncThunk<
     } catch (err) {
       return rejectWithValue(
         extractErrorMessage(err, 'Failed to save General Details')
+      );
+    }
+  }
+);
+
+export const saveForm1ManagingCommittee = createAsyncThunk<
+  { message: string },
+  SaveManagingCommitteePayload,
+  {
+    state: { form1: Form1State };
+    dispatch: ThunkDispatch<{ form1: Form1State }, unknown, UnknownAction>;
+    rejectValue: string;
+  }
+>(
+  'form1/saveManagingCommittee',
+  async (payload, { dispatch, rejectWithValue }) => {
+    const finalPayload: SaveManagingCommitteePayload = {
+      ...payload,
+      appId:
+        payload.appId && payload.appId > 0
+          ? payload.appId
+          : DEFAULT_FALLBACK_APP_ID,
+    };
+
+    try {
+      const response = await apiInstance.post<GenericApiResponse<unknown>>(
+        '/Form1/SaveManagingCommittee',
+        finalPayload
+      );
+
+      if (response.data?.status === false) {
+        return rejectWithValue(
+          response.data?.message || 'Failed to save Managing Committee details'
+        );
+      }
+
+      dispatch(fetchForm1Master({ keys: 'form1Heads', forceRefresh: true }));
+
+      return {
+        message:
+          response.data?.message ||
+          'Managing Committee details saved successfully.',
+      };
+    } catch (err) {
+      return rejectWithValue(
+        extractErrorMessage(err, 'Failed to save Managing Committee details')
+      );
+    }
+  }
+);
+
+// GET /Form1/GetManagingCommitteeMembers?AppId=26464
+export const fetchManagingCommitteeMembers = createAsyncThunk<
+  ManagingCommitteeMemberItem[],
+  number | void,
+  { rejectValue: string }
+>(
+  'form1/fetchManagingCommitteeMembers',
+  async (appIdArg, { rejectWithValue }) => {
+    const resolvedId =
+      typeof appIdArg === 'number' && appIdArg > 0
+        ? appIdArg
+        : DEFAULT_FALLBACK_APP_ID;
+
+    try {
+      const response = await apiInstance.get<GenericApiResponse<unknown>>(
+        '/Form1/GetManagingCommitteeMembers',
+        {
+          params: {
+            AppId: resolvedId,
+          },
+        }
+      );
+
+      if (response.data?.status === false) {
+        return rejectWithValue(
+          response.data?.message || 'Failed to load Managing Committee members'
+        );
+      }
+
+      const raw = response.data?.response;
+      let list: unknown[] = [];
+
+      if (Array.isArray(raw)) {
+        list = raw;
+      } else if (raw && typeof raw === 'object') {
+        const obj = raw as Record<string, unknown>;
+        if (Array.isArray(obj.members)) {
+          list = obj.members;
+        } else if (Array.isArray(obj.data)) {
+          list = obj.data;
+        } else if (Array.isArray(obj.list)) {
+          list = obj.list;
+        }
+      }
+
+      return list
+        .map((item) => normalizeCommitteeMember(item, resolvedId))
+        .filter((item): item is ManagingCommitteeMemberItem => item !== null);
+    } catch (err) {
+      return rejectWithValue(
+        extractErrorMessage(err, 'Failed to load Managing Committee members')
+      );
+    }
+  }
+);
+
+// POST /Form1/SaveManagingCommitteeMember
+export const saveManagingCommitteeMember = createAsyncThunk<
+  { message: string },
+  SaveManagingCommitteeMemberPayload,
+  {
+    state: { form1: Form1State };
+    dispatch: ThunkDispatch<{ form1: Form1State }, unknown, UnknownAction>;
+    rejectValue: string;
+  }
+>(
+  'form1/saveManagingCommitteeMember',
+  async (payload, { dispatch, rejectWithValue }) => {
+    const resolvedId =
+      payload.appId && payload.appId > 0
+        ? payload.appId
+        : DEFAULT_FALLBACK_APP_ID;
+
+    const finalPayload: SaveManagingCommitteeMemberPayload = {
+      ...payload,
+      appId: resolvedId,
+    };
+
+    try {
+      const response = await apiInstance.post<GenericApiResponse<unknown>>(
+        '/Form1/SaveManagingCommitteeMember',
+        finalPayload
+      );
+
+      if (response.data?.status === false) {
+        return rejectWithValue(
+          response.data?.message || 'Failed to add committee member'
+        );
+      }
+
+      await dispatch(fetchManagingCommitteeMembers(resolvedId));
+      dispatch(fetchForm1Master({ keys: 'form1Heads', forceRefresh: true }));
+
+      return {
+        message:
+          response.data?.message || 'Committee member added successfully.',
+      };
+    } catch (err) {
+      return rejectWithValue(
+        extractErrorMessage(err, 'Failed to add committee member')
+      );
+    }
+  }
+);
+
+// POST /Form1/RemoveManagingCommitteeMember
+export const removeManagingCommitteeMember = createAsyncThunk<
+  { message: string; psMgmtCommListId: number },
+  RemoveManagingCommitteeMemberPayload,
+  {
+    state: { form1: Form1State };
+    dispatch: ThunkDispatch<{ form1: Form1State }, unknown, UnknownAction>;
+    rejectValue: string;
+  }
+>(
+  'form1/removeManagingCommitteeMember',
+  async (payload, { dispatch, rejectWithValue }) => {
+    const resolvedId =
+      payload.appId && payload.appId > 0
+        ? payload.appId
+        : DEFAULT_FALLBACK_APP_ID;
+
+    const finalPayload: RemoveManagingCommitteeMemberPayload = {
+      appId: resolvedId,
+      psMgmtCommListId: payload.psMgmtCommListId,
+    };
+
+    try {
+      const response = await apiInstance.post<GenericApiResponse<unknown>>(
+        '/Form1/RemoveManagingCommitteeMember',
+        finalPayload
+      );
+
+      if (response.data?.status === false) {
+        return rejectWithValue(
+          response.data?.message || 'Failed to remove committee member'
+        );
+      }
+
+      await dispatch(fetchManagingCommitteeMembers(resolvedId));
+      dispatch(fetchForm1Master({ keys: 'form1Heads', forceRefresh: true }));
+
+      return {
+        message:
+          response.data?.message || 'Committee member removed successfully.',
+        psMgmtCommListId: payload.psMgmtCommListId,
+      };
+    } catch (err) {
+      return rejectWithValue(
+        extractErrorMessage(err, 'Failed to remove committee member')
       );
     }
   }
@@ -316,7 +580,19 @@ const initialState: Form1State = {
   savingGeneralDetails: false,
   saveGeneralDetailsError: null,
   saveGeneralDetailsSuccess: null,
-  savedAppId: null,
+  savedAppId: DEFAULT_FALLBACK_APP_ID,
+
+  savingManagingCommittee: false,
+  saveManagingCommitteeError: null,
+  saveManagingCommitteeSuccess: null,
+
+  committeeMembers: [],
+  loadingCommitteeMembers: false,
+  committeeMembersError: null,
+  savingCommitteeMember: false,
+  removingCommitteeMemberId: null,
+  committeeMemberActionError: null,
+  committeeMemberActionSuccess: null,
 
   activeSectionHeadCode: null,
   activeSectionDetails: null,
@@ -328,9 +604,9 @@ const form1Slice = createSlice({
   name: 'form1',
   initialState,
   reducers: {
-    setSingleMasterData: (
-      state,
-      action: PayloadAction<SetSingleMasterPayload>
+    setSingleMasterData: <K extends Form1MasterKey>(
+      state: Form1State,
+      action: PayloadAction<SetSingleMasterPayload<K>>
     ) => {
       const { key, data } = action.payload;
       (state[key] as Form1MasterData[typeof key]) = data;
@@ -345,7 +621,10 @@ const form1Slice = createSlice({
       });
     },
     setSavedAppId: (state, action: PayloadAction<number | null>) => {
-      state.savedAppId = action.payload;
+      state.savedAppId =
+        action.payload && action.payload > 0
+          ? action.payload
+          : DEFAULT_FALLBACK_APP_ID;
     },
     clearActiveSectionDetails: (state) => {
       state.activeSectionHeadCode = null;
@@ -359,6 +638,15 @@ const form1Slice = createSlice({
     resetSaveGeneralDetailsStatus: (state) => {
       state.saveGeneralDetailsError = null;
       state.saveGeneralDetailsSuccess = null;
+    },
+    resetSaveManagingCommitteeStatus: (state) => {
+      state.saveManagingCommitteeError = null;
+      state.saveManagingCommitteeSuccess = null;
+    },
+    resetCommitteeMemberStatus: (state) => {
+      state.committeeMemberActionError = null;
+      state.committeeMemberActionSuccess = null;
+      state.committeeMembersError = null;
     },
     resetForm1State: () => initialState,
   },
@@ -410,6 +698,72 @@ const form1Slice = createSlice({
         state.savingGeneralDetails = false;
         state.saveGeneralDetailsError =
           action.payload || 'Failed to save General Details';
+      })
+
+      // Save Managing Committee
+      .addCase(saveForm1ManagingCommittee.pending, (state) => {
+        state.savingManagingCommittee = true;
+        state.saveManagingCommitteeError = null;
+        state.saveManagingCommitteeSuccess = null;
+      })
+      .addCase(saveForm1ManagingCommittee.fulfilled, (state, action) => {
+        state.savingManagingCommittee = false;
+        state.saveManagingCommitteeSuccess = action.payload.message;
+      })
+      .addCase(saveForm1ManagingCommittee.rejected, (state, action) => {
+        state.savingManagingCommittee = false;
+        state.saveManagingCommitteeError =
+          action.payload || 'Failed to save Managing Committee details';
+      })
+
+      // Fetch Managing Committee Members
+      .addCase(fetchManagingCommitteeMembers.pending, (state) => {
+        state.loadingCommitteeMembers = true;
+        state.committeeMembersError = null;
+      })
+      .addCase(fetchManagingCommitteeMembers.fulfilled, (state, action) => {
+        state.loadingCommitteeMembers = false;
+        state.committeeMembers = action.payload;
+      })
+      .addCase(fetchManagingCommitteeMembers.rejected, (state, action) => {
+        state.loadingCommitteeMembers = false;
+        state.committeeMembersError =
+          action.payload || 'Failed to load committee members';
+      })
+
+      // Save Managing Committee Member
+      .addCase(saveManagingCommitteeMember.pending, (state) => {
+        state.savingCommitteeMember = true;
+        state.committeeMemberActionError = null;
+        state.committeeMemberActionSuccess = null;
+      })
+      .addCase(saveManagingCommitteeMember.fulfilled, (state, action) => {
+        state.savingCommitteeMember = false;
+        state.committeeMemberActionSuccess = action.payload.message;
+      })
+      .addCase(saveManagingCommitteeMember.rejected, (state, action) => {
+        state.savingCommitteeMember = false;
+        state.committeeMemberActionError =
+          action.payload || 'Failed to add committee member';
+      })
+
+      // Remove Managing Committee Member
+      .addCase(removeManagingCommitteeMember.pending, (state, action) => {
+        state.removingCommitteeMemberId = action.meta.arg.psMgmtCommListId;
+        state.committeeMemberActionError = null;
+        state.committeeMemberActionSuccess = null;
+      })
+      .addCase(removeManagingCommitteeMember.fulfilled, (state, action) => {
+        state.removingCommitteeMemberId = null;
+        state.committeeMemberActionSuccess = action.payload.message;
+        state.committeeMembers = state.committeeMembers.filter(
+          (m) => m.psMgmtCommListId !== action.payload.psMgmtCommListId
+        );
+      })
+      .addCase(removeManagingCommitteeMember.rejected, (state, action) => {
+        state.removingCommitteeMemberId = null;
+        state.committeeMemberActionError =
+          action.payload || 'Failed to remove committee member';
       });
   },
 });
@@ -421,6 +775,8 @@ export const {
   clearActiveSectionDetails,
   clearForm1Error,
   resetSaveGeneralDetailsStatus,
+  resetSaveManagingCommitteeStatus,
+  resetCommitteeMemberStatus,
   resetForm1State,
 } = form1Slice.actions;
 

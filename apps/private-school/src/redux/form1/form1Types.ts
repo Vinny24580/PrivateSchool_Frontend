@@ -88,6 +88,43 @@ export interface SaveGeneralDetailsPayload {
   isSchoolUnderMinority: number;
 }
 
+export interface SaveManagingCommitteePayload {
+  appId: number;
+  name: string;
+  schemeOfMgmt: boolean;
+  regiNo: string;
+  regiAuth: string;
+  regiDate: string;
+  isCompoMgmtComm: boolean;
+  noOfMember: number;
+  isSocityRunningAnywhereElse: boolean;
+  detailsSocityRunningAnywhereElse: string;
+}
+
+export interface ManagingCommitteeMemberItem {
+  psMgmtCommListId: number;
+  appId: number;
+  name: string;
+  age: number;
+  qualification: string;
+  profession: string;
+  designation: string;
+}
+
+export interface SaveManagingCommitteeMemberPayload {
+  appId: number;
+  name: string;
+  age: number;
+  qualification: string;
+  profession: string;
+  designation: string;
+}
+
+export interface RemoveManagingCommitteeMemberPayload {
+  appId: number;
+  psMgmtCommListId: number;
+}
+
 export interface Form1State extends Form1MasterData {
   loadingByKey: Record<Form1MasterKey, boolean>;
   loading: boolean;
@@ -97,6 +134,19 @@ export interface Form1State extends Form1MasterData {
   saveGeneralDetailsError: string | null;
   saveGeneralDetailsSuccess: string | null;
   savedAppId: number | null;
+
+  savingManagingCommittee: boolean;
+  saveManagingCommitteeError: string | null;
+  saveManagingCommitteeSuccess: string | null;
+
+  // Managing Committee Members state
+  committeeMembers: ManagingCommitteeMemberItem[];
+  loadingCommitteeMembers: boolean;
+  committeeMembersError: string | null;
+  savingCommitteeMember: boolean;
+  removingCommitteeMemberId: number | null;
+  committeeMemberActionError: string | null;
+  committeeMemberActionSuccess: string | null;
 
   // Separate dedicated store for active tab's /Form1/GetForm1SectionDetails response
   activeSectionHeadCode: string | null;
