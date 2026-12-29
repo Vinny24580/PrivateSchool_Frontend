@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ApplicationFormLayout from '../../common/components/ApplicationFormLayout/ApplicationFormLayout';
 import StepPlaceholder from '../../common/components/StepPlaceholder/StepPlaceholder';
 import { useFormSteps } from '../../common/hooks/useFormSteps';
@@ -51,7 +51,6 @@ const findHeadForStep = (
   if (!sideBarHeads.length) return null;
 
   const keywords = STEP_HEAD_KEYWORDS[stepKey] ?? [stepKey.replace('-', ' ')];
-
   const matched = sideBarHeads.find((head) => {
     const title = (head.headTitle || '').toLowerCase();
     const code = (head.headCode || '').toLowerCase();
@@ -65,7 +64,6 @@ const findHeadForStep = (
 };
 
 /* ---------- Page ---------- */
-
 export function EstablishmentAndUpgradation() {
   const dispatch = useAppDispatch();
   const { activeIndex, goTo, next, progress } = useFormSteps(steps.length);
@@ -75,12 +73,18 @@ export function EstablishmentAndUpgradation() {
   const managingCommitteeRef = useRef<ManagingCommitteeRef>(null);
   const committeeMembersRef = useRef<CommitteeMembersRef>(null);
 
+  const [canAccessCommitteeMembers, setCanAccessCommitteeMembers] =
+    useState<boolean>(false);
+  const [allowedMemberCount, setAllowedMemberCount] = useState<number>(0);
+
   const {
     savingGeneralDetails,
     savingManagingCommittee,
     savingCommitteeMember,
     savedAppId,
     form1Heads,
+    activeSectionHeadCode,
+    activeSectionDetails,
   } = useAppSelector((state) => state.form1);
 
   // Load form1Heads on mount if not already loaded
@@ -96,32 +100,43 @@ export function EstablishmentAndUpgradation() {
     return findHeadForStep(sideBarHeads, activeStep.key, activeIndex);
   }, [form1Heads, activeStep.key, activeIndex]);
 
-  // Managing Committee tab ka specific head object (headCode pass karne ke liye)
+  // Managing Committee tab ka specific head object
   const managingCommitteeHead = useMemo(() => {
     const sideBarHeads = form1Heads?.sideBarHeads ?? [];
     return findHeadForStep(sideBarHeads, 'managing-committee', 1);
   }, [form1Heads]);
 
-  // AppId pehle activeHeadItem.appId (GetForm1Heads response) se lein,
-  // agar wahan na mile to savedAppId, aur agar wo bhi na mile to fallback 26464
   const resolvedAppId = useMemo(() => {
     const headAppId = Number(activeHeadItem?.appId ?? 0);
     if (headAppId > 0) return headAppId;
+
     const anyHeadWithId = form1Heads?.sideBarHeads?.find(
       (h) => h.appId !== null && Number(h.appId) > 0
     );
     if (anyHeadWithId) return Number(anyHeadWithId.appId);
+
     if (savedAppId && savedAppId > 0) return savedAppId;
+
     return DEFAULT_FALLBACK_APP_ID;
   }, [activeHeadItem, form1Heads, savedAppId]);
 
-  // Check karein ki valid appId mil chuka hai ya nahi
   const hasAppId = resolvedAppId > 0;
-
-  // Active tab ka headCode
   const currentHeadCode = activeHeadItem?.headCode ?? '';
+  const mcHeadCode = managingCommitteeHead?.headCode || 'MANAGING_COMMITTEE';
 
-  // Jab bhi active tab change ho, form1Heads ke appId aur active headCode se section details fetch karein
+  // Fetch Managing Committee section details initially so we know if Committee Members tab should be locked/unlocked
+  useEffect(() => {
+    if (resolvedAppId > 0 && mcHeadCode) {
+      dispatch(
+        fetchForm1SectionDetails({
+          appId: resolvedAppId,
+          headCode: mcHeadCode,
+        })
+      );
+    }
+  }, [dispatch, resolvedAppId, mcHeadCode]);
+
+  // Whenever active tab changes, fetch its section details
   useEffect(() => {
     if (resolvedAppId > 0 && currentHeadCode) {
       dispatch(
@@ -133,12 +148,66 @@ export function EstablishmentAndUpgradation() {
     }
   }, [dispatch, resolvedAppId, currentHeadCode]);
 
+  // Check isCompoMgmtComm === true && noOfMember > 0 from Managing Committee section details API
+  useEffect(() => {
+    if (activeSectionHeadCode !== mcHeadCode || !activeSectionDetails) return;
+
+    const unwrapped = Array.isArray(activeSectionDetails)
+      ? activeSectionDetails[0]
+      : (activeSectionDetails as Record<string, unknown>)?.response ??
+        (activeSectionDetails as Record<string, unknown>)?.data ??
+        activeSectionDetails;
+
+    if (!unwrapped || typeof unwrapped !== 'object') return;
+
+    const dataObj = unwrapped as Record<string, unknown>;
+    const rawIsCompo =
+      dataObj.isCompoMgmtComm ?? dataObj.IsCompoMgmtComm ?? false;
+    const rawMemberCount = Number(
+      dataObj.noOfMember ?? dataObj.NoOfMember ?? 0
+    );
+
+    const isCompoTrue =
+      rawIsCompo === true ||
+      rawIsCompo === 1 ||
+      String(rawIsCompo).trim().toLowerCase() === 'true' ||
+      String(rawIsCompo).trim().toLowerCase() === 'yes';
+
+    const isAllowed = isCompoTrue && rawMemberCount > 0;
+    setCanAccessCommitteeMembers(isAllowed);
+    setAllowedMemberCount(isAllowed ? rawMemberCount : 0);
+  }, [activeSectionDetails, activeSectionHeadCode, mcHeadCode]);
+
+  // If user is currently on committee-members and eligibility turns false, redirect safely
+  useEffect(() => {
+    if (activeStep.key === 'committee-members' && !canAccessCommitteeMembers) {
+      const mcIndex = steps.findIndex((s) => s.key === 'managing-committee');
+      goTo(mcIndex !== -1 ? mcIndex : 0);
+    }
+  }, [activeStep.key, canAccessCommitteeMembers, goTo]);
+
+  const handleEligibilityChange = useCallback(
+    (isAllowed: boolean, memberCount: number) => {
+      setCanAccessCommitteeMembers(isAllowed);
+      setAllowedMemberCount(isAllowed ? memberCount : 0);
+    },
+    []
+  );
+
+  const disabledStepKeys = useMemo(() => {
+    return canAccessCommitteeMembers ? [] : ['committee-members'];
+  }, [canAccessCommitteeMembers]);
+
   const handleStepChange = (index: number) => {
     if (index > 0 && !hasAppId) {
       return;
     }
 
     const targetStep = steps[index];
+    if (disabledStepKeys.includes(targetStep.key)) {
+      return;
+    }
+
     const sideBarHeads = form1Heads?.sideBarHeads ?? [];
     const targetHead = findHeadForStep(sideBarHeads, targetStep.key, index);
     const targetAppId =
@@ -173,7 +242,20 @@ export function EstablishmentAndUpgradation() {
     ) {
       const isSaved = await managingCommitteeRef.current.submitForm();
       if (isSaved) {
-        next();
+        const committeeIndex = steps.findIndex(
+          (s) => s.key === 'committee-members'
+        );
+        const landIndex = steps.findIndex((s) => s.key === 'land-details');
+
+        if (committeeIndex !== -1 && landIndex !== -1) {
+          if (!canAccessCommitteeMembers) {
+            goTo(landIndex);
+          } else {
+            goTo(committeeIndex);
+          }
+        } else {
+          next();
+        }
       }
       return;
     }
@@ -181,7 +263,7 @@ export function EstablishmentAndUpgradation() {
     if (activeStep.key === 'committee-members' && committeeMembersRef.current) {
       const isValid = await committeeMembersRef.current.submitForm();
       if (isValid) {
-        next(); // Moves to Land Details step
+        next();
       }
       return;
     }
@@ -222,10 +304,16 @@ export function EstablishmentAndUpgradation() {
         ref={managingCommitteeRef}
         appId={resolvedAppId}
         headCode={managingCommitteeHead?.headCode}
+        onEligibilityChange={handleEligibilityChange}
       />
     ),
     'committee-members': (
-      <CommitteeMembers ref={committeeMembersRef} appId={resolvedAppId} />
+      <CommitteeMembers
+        ref={committeeMembersRef}
+        appId={resolvedAppId}
+        // canAddMembers={canAccessCommitteeMembers}
+        // maxMembers={allowedMemberCount}
+      />
     ),
     'land-details': <LandDetails />,
     'building-details': <BuildingDetails />,
@@ -247,6 +335,7 @@ export function EstablishmentAndUpgradation() {
       progress={progress}
       isSaving={isAnyStepSaving}
       hasAppId={hasAppId}
+      disabledStepKeys={disabledStepKeys}
       onStepChange={handleStepChange}
       onReset={handleReset}
       onNext={handleSaveAndNext}

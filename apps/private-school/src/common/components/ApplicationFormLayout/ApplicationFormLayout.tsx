@@ -20,7 +20,6 @@ import './ApplicationFormLayout.css';
 import '../../styles/form-step.css';
 
 /* ---------- Small shared pieces ---------- */
-
 function SiteContainer({ children }: { children: React.ReactNode }) {
   return (
     <Container size={1280} px={{ base: 16, md: 44 }}>
@@ -30,7 +29,6 @@ function SiteContainer({ children }: { children: React.ReactNode }) {
 }
 
 /* ---------- Layout ---------- */
-
 export function ApplicationFormLayout({
   breadcrumbs,
   title,
@@ -40,6 +38,7 @@ export function ApplicationFormLayout({
   progress,
   isSaving = false,
   hasAppId = false,
+  disabledStepKeys = [],
   onStepChange,
   onReset,
   onNext,
@@ -53,6 +52,7 @@ export function ApplicationFormLayout({
   progress: number;
   isSaving?: boolean;
   hasAppId?: boolean;
+  disabledStepKeys?: string[];
   onStepChange: (index: number) => void;
   onReset: () => void;
   onNext: () => void;
@@ -134,10 +134,11 @@ export function ApplicationFormLayout({
                     size="sm"
                     className="app-form__bar"
                   />
-
                   <Stack gap={4} mt="xs">
                     {steps.map((step, index) => {
-                      const isStepDisabled = index > 0 && !hasAppId;
+                      const isStepDisabled =
+                        (index > 0 && !hasAppId) ||
+                        disabledStepKeys.includes(step.key);
 
                       return (
                         <UnstyledButton
@@ -189,7 +190,6 @@ export function ApplicationFormLayout({
             <Grid.Col span={{ base: 12, md: 9 }}>
               <Paper radius="lg" shadow="md" className="app-form__card">
                 <Box p={{ base: 'md', md: 'lg' }}>{children}</Box>
-
                 <Group
                   justify="space-between"
                   px={{ base: 'md', md: 'lg' }}
@@ -215,11 +215,7 @@ export function ApplicationFormLayout({
                       Reset
                     </Button>
                   </Group>
-                  <Button
-                    onClick={onNext}
-                    variant="primary"
-                    loading={isSaving}
-                  >
+                  <Button onClick={onNext} variant="primary" loading={isSaving}>
                     Save and Next
                   </Button>
                 </Group>

@@ -45,6 +45,7 @@ interface ManagingCommitteeFormValues {
 interface ManagingCommitteeProps {
   appId?: number;
   headCode?: string;
+  onEligibilityChange?: (isAllowed: boolean, memberCount: number) => void;
 }
 
 const INITIAL_VALUES: ManagingCommitteeFormValues = {
@@ -60,14 +61,19 @@ const INITIAL_VALUES: ManagingCommitteeFormValues = {
 };
 
 const isYes = (val: string | null | undefined): boolean =>
-  String(val ?? '').trim().toLowerCase() === 'yes';
+  String(val ?? '')
+    .trim()
+    .toLowerCase() === 'yes';
 
 const isNo = (val: string | null | undefined): boolean =>
-  String(val ?? '').trim().toLowerCase() === 'no';
+  String(val ?? '')
+    .trim()
+    .toLowerCase() === 'no';
 
-// Matches exact option string from yesNoOptions (e.g. 'Yes' / 'No')
 const toYesNoOption = (val: unknown): string | null => {
-  const normalized = String(val ?? '').trim().toLowerCase();
+  const normalized = String(val ?? '')
+    .trim()
+    .toLowerCase();
   if (
     val === true ||
     val === 1 ||
@@ -89,11 +95,7 @@ const toYesNoOption = (val: unknown): string | null => {
   return null;
 };
 
-// Case-insensitive property getter (handles both PascalCase & camelCase API responses)
-const getField = (
-  obj: Record<string, unknown>,
-  ...keys: string[]
-): unknown => {
+const getField = (obj: Record<string, unknown>, ...keys: string[]): unknown => {
   for (const k of keys) {
     if (k in obj && obj[k] !== undefined && obj[k] !== null) {
       return obj[k];
@@ -117,7 +119,6 @@ const parseApiDate = (raw: unknown): Date | null => {
   const str = String(raw).trim();
   if (!str) return null;
 
-  // Handle YYYY-MM-DD cleanly in local time (avoid UTC timezone shift)
   const ymdMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (ymdMatch) {
     const [, yyyy, mm, dd] = ymdMatch;
@@ -125,7 +126,6 @@ const parseApiDate = (raw: unknown): Date | null => {
     return Number.isNaN(d.getTime()) ? null : d;
   }
 
-  // Handle DD/MM/YYYY or DD-MM-YYYY format if returned by backend
   const dmyMatch = str.match(/^(\d{2})[/\-](\d{2})[/\-](\d{4})/);
   if (dmyMatch) {
     const [, dd, mm, yyyy] = dmyMatch;
@@ -151,17 +151,14 @@ const formatDateToApi = (dateVal: Date | string | null): string => {
   return '';
 };
 
-// Normalize section details response (handles object, array, or nested response/data wrapper)
 const extractSectionObject = (raw: unknown): Record<string, unknown> | null => {
   if (!raw) return null;
-
   if (Array.isArray(raw)) {
     const first = raw[0];
     return first && typeof first === 'object'
       ? (first as Record<string, unknown>)
       : null;
   }
-
   if (typeof raw === 'object') {
     const obj = raw as Record<string, unknown>;
     if (obj.response && typeof obj.response === 'object') {
@@ -172,7 +169,6 @@ const extractSectionObject = (raw: unknown): Record<string, unknown> | null => {
     }
     return obj;
   }
-
   return null;
 };
 
@@ -180,7 +176,7 @@ const extractSectionObject = (raw: unknown): Record<string, unknown> | null => {
 export const ManagingCommittee = forwardRef<
   ManagingCommitteeRef,
   ManagingCommitteeProps
->(({ appId: propAppId, headCode: propHeadCode }, ref) => {
+>(({ appId: propAppId, headCode: propHeadCode, onEligibilityChange }, ref) => {
   const dispatch = useAppDispatch();
   const {
     savedAppId,
@@ -199,7 +195,6 @@ export const ManagingCommittee = forwardRef<
   >({});
   const [localError, setLocalError] = useState<string | null>(null);
 
-  // Resolve Managing Committee head from form1Heads.sideBarHeads dynamically
   const managingHead = form1Heads?.sideBarHeads?.find((h) => {
     const code = (h.headCode || '').toLowerCase();
     const title = (h.headTitle || '').toLowerCase();
@@ -227,7 +222,6 @@ export const ManagingCommittee = forwardRef<
     return DEFAULT_FALLBACK_APP_ID;
   })();
 
-  // Always fetch fresh section details when Managing Committee mounts or appId/headCode changes
   useEffect(() => {
     if (resolvedAppId > 0 && resolvedHeadCode) {
       dispatch(
@@ -239,7 +233,6 @@ export const ManagingCommittee = forwardRef<
     }
   }, [dispatch, resolvedAppId, resolvedHeadCode]);
 
-  // Auto-fill form when GetForm1SectionDetails returns PascalCase or camelCase data
   useEffect(() => {
     if (activeSectionHeadCode && activeSectionHeadCode !== resolvedHeadCode) {
       return;
@@ -315,8 +308,20 @@ export const ManagingCommittee = forwardRef<
       isSocityRunningAnywhereElse: runningElsewhere,
       detailsSocityRunningAnywhereElse: resolvedRunningDetails,
     });
+
+    const isAllowed = isYes(compoMgmtComm) && Number(resolvedNoOfMember) > 0;
+    onEligibilityChange?.(
+      isAllowed,
+      isAllowed ? Number(resolvedNoOfMember) : 0
+    );
+
     setErrors({});
-  }, [activeSectionDetails, activeSectionHeadCode, resolvedHeadCode]);
+  }, [
+    activeSectionDetails,
+    activeSectionHeadCode,
+    resolvedHeadCode,
+    onEligibilityChange,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -331,7 +336,6 @@ export const ManagingCommittee = forwardRef<
     setValues((prev) => {
       const updated = { ...prev, [field]: value };
 
-      // Condition 1: Composition of Managing Committee -> 'Yes' / 'No'
       if (field === 'isCompoMgmtComm') {
         const strVal = value as string | null;
         if (isNo(strVal)) {
@@ -341,7 +345,6 @@ export const ManagingCommittee = forwardRef<
         }
       }
 
-      // Condition 2: Whether Individual/Society/Trust is running anywhere else -> 'Yes' / 'No'
       if (field === 'isSocityRunningAnywhereElse') {
         const strVal = value as string | null;
         if (isNo(strVal)) {
@@ -362,7 +365,6 @@ export const ManagingCommittee = forwardRef<
     if (localError) {
       setLocalError(null);
     }
-
     if (errors[field]) {
       setErrors((prev) => ({ ...prev, [field]: undefined }));
     }
@@ -388,20 +390,16 @@ export const ManagingCommittee = forwardRef<
     if (!values.name.trim()) {
       nextErrors.name = 'School Name is required';
     }
-
     if (!values.schemeOfMgmt) {
       nextErrors.schemeOfMgmt = 'Please select Scheme of management';
     }
-
     if (!values.regiDate) {
       nextErrors.regiDate = 'Registration Date is required';
     }
-
     if (!values.isCompoMgmtComm) {
       nextErrors.isCompoMgmtComm =
         'Please select Composition of Managing Committee';
     }
-
     if (isYes(values.isCompoMgmtComm)) {
       const memberCount = Number(values.noOfMember);
       if (
@@ -413,11 +411,9 @@ export const ManagingCommittee = forwardRef<
         nextErrors.noOfMember = 'Number of members must be greater than 0';
       }
     }
-
     if (!values.isSocityRunningAnywhereElse) {
       nextErrors.isSocityRunningAnywhereElse = 'Please select an option';
     }
-
     if (isYes(values.isSocityRunningAnywhereElse)) {
       const detailsTrimmed = values.detailsSocityRunningAnywhereElse.trim();
       if (!detailsTrimmed || detailsTrimmed.toUpperCase() === 'NA') {
@@ -461,6 +457,9 @@ export const ManagingCommittee = forwardRef<
     const result = await dispatch(saveForm1ManagingCommittee(payload));
 
     if (saveForm1ManagingCommittee.fulfilled.match(result)) {
+      const isAllowed = isCompoYes && payload.noOfMember > 0;
+      onEligibilityChange?.(isAllowed, isAllowed ? payload.noOfMember : 0);
+
       if (resolvedAppId > 0 && resolvedHeadCode) {
         dispatch(
           fetchForm1SectionDetails({
@@ -479,6 +478,7 @@ export const ManagingCommittee = forwardRef<
     setValues(INITIAL_VALUES);
     setErrors({});
     setLocalError(null);
+    onEligibilityChange?.(false, 0);
     dispatch(resetSaveManagingCommitteeStatus());
   };
 
