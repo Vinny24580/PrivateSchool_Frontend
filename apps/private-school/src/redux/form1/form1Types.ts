@@ -218,7 +218,7 @@ export interface SaveClassRoomDetailsPayload {
   totalNoOfStudents: number;
 }
 
-export interface RemoveClassRoomDetailsPayload {
+export interface RemoveClassRoomDetailPayload {
   appId: number;
   psClassRoomId: number;
 }

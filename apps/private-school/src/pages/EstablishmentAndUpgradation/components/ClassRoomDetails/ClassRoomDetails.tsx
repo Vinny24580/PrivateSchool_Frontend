@@ -355,7 +355,7 @@ export const ClassRoomDetails = forwardRef<
     }
   };
 
-  // Remove button click -> RemoveClassRoomDetails API call + re-fetch section details
+  // Remove button click -> RemoveClassRoomDetail API call + re-fetch section details
   const handleRemoveRoom = async (psClassRoomId: number) => {
     dispatch(resetClassRoomActionStatus());
 

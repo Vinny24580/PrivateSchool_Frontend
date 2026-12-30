@@ -23,7 +23,7 @@ import {
   SaveBuildingDetailsPayload,
   ClassRoomItem,
   SaveClassRoomDetailsPayload,
-  RemoveClassRoomDetailsPayload,
+  RemoveClassRoomDetailPayload,
 } from './form1Types';
 import { apiInstance } from '../api';
 
@@ -846,27 +846,27 @@ export const saveForm1ClassRoomDetails = createAsyncThunk<
 
 export const removeForm1ClassRoomDetails = createAsyncThunk<
   { message: string; psClassRoomId: number },
-  { payload: RemoveClassRoomDetailsPayload; headCode?: string },
+  { payload: RemoveClassRoomDetailPayload; headCode?: string },
   {
     state: { form1: Form1State };
     dispatch: ThunkDispatch<{ form1: Form1State }, unknown, UnknownAction>;
     rejectValue: string;
   }
 >(
-  'form1/removeClassRoomDetails',
+  'form1/RemoveClassRoomDetail',
   async ({ payload, headCode }, { getState, dispatch, rejectWithValue }) => {
     const resolvedId = resolveActiveAppId(
       payload.appId,
       getState().form1.savedAppId
     );
-    const finalPayload: RemoveClassRoomDetailsPayload = {
+    const finalPayload: RemoveClassRoomDetailPayload = {
       appId: resolvedId,
       psClassRoomId: payload.psClassRoomId,
     };
 
     try {
       const response = await apiInstance.post<GenericApiResponse<unknown>>(
-        '/Form1/RemoveClassRoomDetails',
+        '/Form1/RemoveClassRoomDetail',
         finalPayload
       );
 
