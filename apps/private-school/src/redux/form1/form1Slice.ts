@@ -20,6 +20,10 @@ import {
   SaveLandDetailsPayload,
   SaveManagingCommitteeMemberPayload,
   SaveManagingCommitteePayload,
+  SaveBuildingDetailsPayload,
+  ClassRoomItem,
+  SaveClassRoomDetailsPayload,
+  RemoveClassRoomDetailsPayload,
 } from './form1Types';
 import { apiInstance } from '../api';
 
@@ -39,7 +43,81 @@ const MASTER_ENDPOINTS: Record<Form1MasterKey, string> = {
   ownerTypes: '/Form1/GetOwnerType',
   form1Heads: '/Form1/GetForm1Heads',
 };
+const normalizeClassRoomItem = (
+  raw: unknown,
+  fallbackAppId: number
+): ClassRoomItem | null => {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
 
+  const idVal = pickField(
+    obj,
+    'PSClassRoomId',
+    'psClassRoomId',
+    'id',
+    'Id',
+    'classRoomId',
+    'ClassRoomId'
+  );
+  const appIdVal = pickField(obj, 'AppId', 'appId');
+  const totalRoomsVal = pickField(
+    obj,
+    'TotalRooms',
+    'totalRooms',
+    'total_Rooms',
+    'Total_Rooms'
+  );
+  const lenteredVal = pickField(obj, 'Lentered', 'lentered');
+  const lengthVal = pickField(obj, 'Length', 'length');
+  const breadthVal = pickField(obj, 'Breadth', 'breadth');
+  const heightVal = pickField(obj, 'Height', 'height');
+  const areaVal = pickField(
+    obj,
+    'AreaSqft',
+    'areaSqft',
+    'area_SqFtEeachRoom',
+    'Area_SqFtEeachRoom',
+    'area',
+    'Area'
+  );
+  const adjStudentsVal = pickField(
+    obj,
+    'NoOfStudentsToBeAdjustment',
+    'noOfStudentsToBeAdjustment',
+    'noOfStudentsToBeAdjusted',
+    'studentsToAdjust'
+  );
+  const totalStudentsVal = pickField(
+    obj,
+    'TotalNoOfStudents',
+    'totalNoOfStudents',
+    'totalStudents',
+    'TotalStudents'
+  );
+
+  const isLentered =
+    lenteredVal === true ||
+    lenteredVal === 1 ||
+    String(lenteredVal).trim().toLowerCase() === 'true' ||
+    String(lenteredVal).trim().toLowerCase() === 'yes';
+
+  return {
+    psClassRoomId: Number(idVal ?? 0),
+    appId: Number(appIdVal ?? fallbackAppId),
+    total_Rooms: Number(totalRoomsVal ?? 0),
+    lentered: isLentered,
+    length:
+      lengthVal !== undefined && lengthVal !== null ? String(lengthVal) : '',
+    breadth:
+      breadthVal !== undefined && breadthVal !== null ? String(breadthVal) : '',
+    height:
+      heightVal !== undefined && heightVal !== null ? String(heightVal) : '',
+    area_SqFtEeachRoom:
+      areaVal !== undefined && areaVal !== null ? String(areaVal) : '',
+    noOfStudentsToBeAdjustment: Number(adjStudentsVal ?? 0),
+    totalNoOfStudents: Number(totalStudentsVal ?? 0),
+  };
+};
 const ALL_MASTER_KEYS = Object.keys(MASTER_ENDPOINTS) as Form1MasterKey[];
 
 const extractErrorMessage = (error: unknown, fallback: string): string => {
@@ -98,6 +176,56 @@ const pickField = (
     }
   }
   return undefined;
+};
+
+// Extracts appId reliably from any API response shape (number, string, object, array, nested)
+const extractAppIdFromResponse = (raw: unknown): number => {
+  if (!raw) return 0;
+
+  if (typeof raw === 'number' && raw > 0) {
+    return raw;
+  }
+
+  if (
+    typeof raw === 'string' &&
+    !Number.isNaN(Number(raw)) &&
+    Number(raw) > 0
+  ) {
+    return Number(raw);
+  }
+
+  if (Array.isArray(raw) && raw.length > 0) {
+    return extractAppIdFromResponse(raw[0]);
+  }
+
+  if (typeof raw === 'object') {
+    const obj = raw as Record<string, unknown>;
+    const idVal = pickField(obj, 'appId', 'AppId');
+    const numId = Number(idVal ?? 0);
+    if (numId > 0) return numId;
+
+    for (const nestedKey of ['data', 'result', 'details', 'generalDetails']) {
+      if (obj[nestedKey] && typeof obj[nestedKey] === 'object') {
+        const nestedId = extractAppIdFromResponse(obj[nestedKey]);
+        if (nestedId > 0) return nestedId;
+      }
+    }
+  }
+
+  return 0;
+};
+
+const resolveActiveAppId = (
+  explicitId: number | null | undefined,
+  storeSavedId: number | null | undefined
+): number => {
+  if (explicitId && Number(explicitId) > 0) {
+    return Number(explicitId);
+  }
+  if (storeSavedId && Number(storeSavedId) > 0) {
+    return Number(storeSavedId);
+  }
+  return DEFAULT_FALLBACK_APP_ID;
 };
 
 const normalizeCommitteeMember = (
@@ -213,14 +341,30 @@ export const fetchForm1Master = createAsyncThunk<
               setSingleMasterData({ key: 'form1Heads', data: formattedHeads })
             );
 
-            // Sync savedAppId from form1Heads sideBarHeads; fallback to 26464 if missing
-            const headWithAppId = sideBarHeads.find(
-              (h) => h.appId !== null && Number(h.appId) > 0
-            );
+            // Sync savedAppId from form1Heads sideBarHeads; do NOT overwrite existing valid ID with fallback
+            const headWithAppId = sideBarHeads.find((h) => {
+              const rawHeadAppId = pickField(
+                h as unknown as Record<string, unknown>,
+                'appId',
+                'AppId'
+              );
+              return rawHeadAppId !== null && Number(rawHeadAppId) > 0;
+            });
+
             if (headWithAppId) {
-              dispatch(setSavedAppId(Number(headWithAppId.appId)));
+              const validHeadAppId = Number(
+                pickField(
+                  headWithAppId as unknown as Record<string, unknown>,
+                  'appId',
+                  'AppId'
+                )
+              );
+              dispatch(setSavedAppId(validHeadAppId));
             } else {
-              dispatch(setSavedAppId(DEFAULT_FALLBACK_APP_ID));
+              const rootAppId = extractAppIdFromResponse(heads);
+              if (rootAppId > 0) {
+                dispatch(setSavedAppId(rootAppId));
+              }
             }
           } else {
             const list = Array.isArray(rawData)
@@ -246,13 +390,13 @@ export const fetchForm1Master = createAsyncThunk<
 
 // GET /Form1/GetForm1SectionDetails?AppId=26464&headCode=XYZ
 export const fetchForm1SectionDetails = createAsyncThunk<
-  { headCode: string; data: unknown },
+  { headCode: string; data: unknown; extractedAppId: number },
   FetchSectionDetailsParams,
-  { rejectValue: string }
+  { state: { form1: Form1State }; rejectValue: string }
 >(
   'form1/fetchForm1SectionDetails',
-  async ({ appId, headCode }, { rejectWithValue }) => {
-    const resolvedId = appId && appId > 0 ? appId : DEFAULT_FALLBACK_APP_ID;
+  async ({ appId, headCode }, { getState, rejectWithValue }) => {
+    const resolvedId = resolveActiveAppId(appId, getState().form1.savedAppId);
     try {
       const response = await apiInstance.get<GenericApiResponse<unknown>>(
         '/Form1/GetForm1SectionDetails',
@@ -271,9 +415,13 @@ export const fetchForm1SectionDetails = createAsyncThunk<
         );
       }
 
+      const sectionData = response.data?.response ?? null;
+      const extractedAppId = extractAppIdFromResponse(sectionData);
+
       return {
         headCode,
-        data: response.data?.response ?? null,
+        data: sectionData,
+        extractedAppId,
       };
     } catch (err) {
       return rejectWithValue(
@@ -296,11 +444,16 @@ export const saveForm1GeneralDetails = createAsyncThunk<
   }
 >(
   'form1/saveGeneralDetails',
-  async (payload, { dispatch, rejectWithValue }) => {
+  async (payload, { getState, dispatch, rejectWithValue }) => {
+    const requestPayload: SaveGeneralDetailsPayload = {
+      ...payload,
+      appId: resolveActiveAppId(payload.appId, getState().form1.savedAppId),
+    };
+
     try {
       const response = await apiInstance.post<
         GenericApiResponse<{ appId?: number; id?: number } | number | null>
-      >('/Form1/SaveGeneralDetails', payload);
+      >('/Form1/SaveGeneralDetails', requestPayload);
 
       if (response.data?.status === false) {
         return rejectWithValue(
@@ -308,27 +461,14 @@ export const saveForm1GeneralDetails = createAsyncThunk<
         );
       }
 
-      const resData = response.data?.response;
-      let extractedId = 0;
+      const extractedId = extractAppIdFromResponse(response.data?.response);
 
-      if (typeof resData === 'number') {
-        extractedId = resData;
-      } else if (
-        typeof resData === 'string' &&
-        !Number.isNaN(Number(resData))
-      ) {
-        extractedId = Number(resData);
-      } else if (typeof resData === 'object' && resData !== null) {
-        extractedId = Number(resData.appId ?? resData.id ?? 0);
-      }
+      const finalAppId = resolveActiveAppId(
+        extractedId > 0 ? extractedId : requestPayload.appId,
+        getState().form1.savedAppId
+      );
 
-      const finalAppId =
-        extractedId > 0
-          ? extractedId
-          : payload.appId > 0
-          ? payload.appId
-          : DEFAULT_FALLBACK_APP_ID;
-
+      dispatch(setSavedAppId(finalAppId));
       dispatch(fetchForm1Master({ keys: 'form1Heads', forceRefresh: true }));
 
       return {
@@ -354,13 +494,10 @@ export const saveForm1ManagingCommittee = createAsyncThunk<
   }
 >(
   'form1/saveManagingCommittee',
-  async (payload, { dispatch, rejectWithValue }) => {
+  async (payload, { getState, dispatch, rejectWithValue }) => {
     const finalPayload: SaveManagingCommitteePayload = {
       ...payload,
-      appId:
-        payload.appId && payload.appId > 0
-          ? payload.appId
-          : DEFAULT_FALLBACK_APP_ID,
+      appId: resolveActiveAppId(payload.appId, getState().form1.savedAppId),
     };
 
     try {
@@ -373,6 +510,11 @@ export const saveForm1ManagingCommittee = createAsyncThunk<
         return rejectWithValue(
           response.data?.message || 'Failed to save Managing Committee details'
         );
+      }
+
+      const extractedId = extractAppIdFromResponse(response.data?.response);
+      if (extractedId > 0) {
+        dispatch(setSavedAppId(extractedId));
       }
 
       dispatch(fetchForm1Master({ keys: 'form1Heads', forceRefresh: true }));
@@ -399,51 +541,56 @@ export const saveForm1LandDetails = createAsyncThunk<
     dispatch: ThunkDispatch<{ form1: Form1State }, unknown, UnknownAction>;
     rejectValue: string;
   }
->('form1/saveLandDetails', async (payload, { dispatch, rejectWithValue }) => {
-  const finalPayload: SaveLandDetailsPayload = {
-    ...payload,
-    appId:
-      payload.appId && payload.appId > 0
-        ? payload.appId
-        : DEFAULT_FALLBACK_APP_ID,
-  };
+>(
+  'form1/saveLandDetails',
+  async (payload, { getState, dispatch, rejectWithValue }) => {
+    const finalPayload: SaveLandDetailsPayload = {
+      ...payload,
+      appId: resolveActiveAppId(payload.appId, getState().form1.savedAppId),
+    };
 
-  try {
-    const response = await apiInstance.post<GenericApiResponse<unknown>>(
-      '/Form1/SaveLandDetails',
-      finalPayload
-    );
+    try {
+      const response = await apiInstance.post<GenericApiResponse<unknown>>(
+        '/Form1/SaveLandDetails',
+        finalPayload
+      );
 
-    if (response.data?.status === false) {
+      if (response.data?.status === false) {
+        return rejectWithValue(
+          response.data?.message || 'Failed to save Land Details'
+        );
+      }
+
+      const extractedId = extractAppIdFromResponse(response.data?.response);
+      if (extractedId > 0) {
+        dispatch(setSavedAppId(extractedId));
+      }
+
+      dispatch(fetchForm1Master({ keys: 'form1Heads', forceRefresh: true }));
+
+      return {
+        message: response.data?.message || 'Land Details saved successfully.',
+      };
+    } catch (err) {
       return rejectWithValue(
-        response.data?.message || 'Failed to save Land Details'
+        extractErrorMessage(err, 'Failed to save Land Details')
       );
     }
-
-    dispatch(fetchForm1Master({ keys: 'form1Heads', forceRefresh: true }));
-
-    return {
-      message: response.data?.message || 'Land Details saved successfully.',
-    };
-  } catch (err) {
-    return rejectWithValue(
-      extractErrorMessage(err, 'Failed to save Land Details')
-    );
   }
-});
+);
 
 // GET /Form1/GetManagingCommitteeMembers?AppId=26464
 export const fetchManagingCommitteeMembers = createAsyncThunk<
   ManagingCommitteeMemberItem[],
   number | void,
-  { rejectValue: string }
+  { state: { form1: Form1State }; rejectValue: string }
 >(
   'form1/fetchManagingCommitteeMembers',
-  async (appIdArg, { rejectWithValue }) => {
-    const resolvedId =
-      typeof appIdArg === 'number' && appIdArg > 0
-        ? appIdArg
-        : DEFAULT_FALLBACK_APP_ID;
+  async (appIdArg, { getState, rejectWithValue }) => {
+    const resolvedId = resolveActiveAppId(
+      typeof appIdArg === 'number' ? appIdArg : undefined,
+      getState().form1.savedAppId
+    );
 
     try {
       const response = await apiInstance.get<GenericApiResponse<unknown>>(
@@ -499,11 +646,11 @@ export const saveManagingCommitteeMember = createAsyncThunk<
   }
 >(
   'form1/saveManagingCommitteeMember',
-  async (payload, { dispatch, rejectWithValue }) => {
-    const resolvedId =
-      payload.appId && payload.appId > 0
-        ? payload.appId
-        : DEFAULT_FALLBACK_APP_ID;
+  async (payload, { getState, dispatch, rejectWithValue }) => {
+    const resolvedId = resolveActiveAppId(
+      payload.appId,
+      getState().form1.savedAppId
+    );
 
     const finalPayload: SaveManagingCommitteeMemberPayload = {
       ...payload,
@@ -548,11 +695,11 @@ export const removeManagingCommitteeMember = createAsyncThunk<
   }
 >(
   'form1/removeManagingCommitteeMember',
-  async (payload, { dispatch, rejectWithValue }) => {
-    const resolvedId =
-      payload.appId && payload.appId > 0
-        ? payload.appId
-        : DEFAULT_FALLBACK_APP_ID;
+  async (payload, { getState, dispatch, rejectWithValue }) => {
+    const resolvedId = resolveActiveAppId(
+      payload.appId,
+      getState().form1.savedAppId
+    );
 
     const finalPayload: RemoveManagingCommitteeMemberPayload = {
       appId: resolvedId,
@@ -582,6 +729,174 @@ export const removeManagingCommitteeMember = createAsyncThunk<
     } catch (err) {
       return rejectWithValue(
         extractErrorMessage(err, 'Failed to remove committee member')
+      );
+    }
+  }
+);
+
+export const saveForm1BuildingDetails = createAsyncThunk<
+  { message: string },
+  SaveBuildingDetailsPayload,
+  {
+    state: { form1: Form1State };
+    dispatch: ThunkDispatch<{ form1: Form1State }, unknown, UnknownAction>;
+    rejectValue: string;
+  }
+>(
+  'form1/saveBuildingDetails',
+  async (payload, { getState, dispatch, rejectWithValue }) => {
+    const finalPayload: SaveBuildingDetailsPayload = {
+      ...payload,
+      appId: resolveActiveAppId(payload.appId, getState().form1.savedAppId),
+    };
+
+    try {
+      const response = await apiInstance.post<GenericApiResponse<unknown>>(
+        '/Form1/SaveBuildingDetails',
+        finalPayload
+      );
+
+      if (response.data?.status === false) {
+        return rejectWithValue(
+          response.data?.message || 'Failed to save Building Details'
+        );
+      }
+
+      const extractedId = extractAppIdFromResponse(response.data?.response);
+      if (extractedId > 0) {
+        dispatch(setSavedAppId(extractedId));
+      }
+
+      dispatch(fetchForm1Master({ keys: 'form1Heads', forceRefresh: true }));
+
+      return {
+        message:
+          response.data?.message || 'Building Details saved successfully.',
+      };
+    } catch (err) {
+      return rejectWithValue(
+        extractErrorMessage(err, 'Failed to save Building Details')
+      );
+    }
+  }
+);
+
+export const saveForm1ClassRoomDetails = createAsyncThunk<
+  { message: string },
+  { payload: SaveClassRoomDetailsPayload; headCode?: string },
+  {
+    state: { form1: Form1State };
+    dispatch: ThunkDispatch<{ form1: Form1State }, unknown, UnknownAction>;
+    rejectValue: string;
+  }
+>(
+  'form1/saveClassRoomDetails',
+  async ({ payload, headCode }, { getState, dispatch, rejectWithValue }) => {
+    const resolvedId = resolveActiveAppId(
+      payload.appId,
+      getState().form1.savedAppId
+    );
+    const finalPayload: SaveClassRoomDetailsPayload = {
+      ...payload,
+      appId: resolvedId,
+    };
+
+    try {
+      const response = await apiInstance.post<GenericApiResponse<unknown>>(
+        '/Form1/SaveClassRoomDetails',
+        finalPayload
+      );
+
+      if (response.data?.status === false) {
+        return rejectWithValue(
+          response.data?.message || 'Failed to add classroom details'
+        );
+      }
+
+      const extractedId = extractAppIdFromResponse(response.data?.response);
+      const activeId = extractedId > 0 ? extractedId : resolvedId;
+      if (extractedId > 0) {
+        dispatch(setSavedAppId(extractedId));
+      }
+
+      const targetHeadCode =
+        headCode || getState().form1.activeSectionHeadCode || 'CLASS_ROOM';
+      if (targetHeadCode) {
+        await dispatch(
+          fetchForm1SectionDetails({
+            appId: activeId,
+            headCode: targetHeadCode,
+          })
+        );
+      }
+
+      dispatch(fetchForm1Master({ keys: 'form1Heads', forceRefresh: true }));
+
+      return {
+        message:
+          response.data?.message || 'Classroom details added successfully.',
+      };
+    } catch (err) {
+      return rejectWithValue(
+        extractErrorMessage(err, 'Failed to add classroom details')
+      );
+    }
+  }
+);
+
+export const removeForm1ClassRoomDetails = createAsyncThunk<
+  { message: string; psClassRoomId: number },
+  { payload: RemoveClassRoomDetailsPayload; headCode?: string },
+  {
+    state: { form1: Form1State };
+    dispatch: ThunkDispatch<{ form1: Form1State }, unknown, UnknownAction>;
+    rejectValue: string;
+  }
+>(
+  'form1/removeClassRoomDetails',
+  async ({ payload, headCode }, { getState, dispatch, rejectWithValue }) => {
+    const resolvedId = resolveActiveAppId(
+      payload.appId,
+      getState().form1.savedAppId
+    );
+    const finalPayload: RemoveClassRoomDetailsPayload = {
+      appId: resolvedId,
+      psClassRoomId: payload.psClassRoomId,
+    };
+
+    try {
+      const response = await apiInstance.post<GenericApiResponse<unknown>>(
+        '/Form1/RemoveClassRoomDetails',
+        finalPayload
+      );
+
+      if (response.data?.status === false) {
+        return rejectWithValue(
+          response.data?.message || 'Failed to remove classroom details'
+        );
+      }
+
+      const targetHeadCode =
+        headCode || getState().form1.activeSectionHeadCode || 'CLASS_ROOM';
+      if (targetHeadCode) {
+        await dispatch(
+          fetchForm1SectionDetails({
+            appId: resolvedId,
+            headCode: targetHeadCode,
+          })
+        );
+      }
+
+      dispatch(fetchForm1Master({ keys: 'form1Heads', forceRefresh: true }));
+
+      return {
+        message:
+          response.data?.message || 'Classroom details removed successfully.',
+        psClassRoomId: payload.psClassRoomId,
+      };
+    } catch (err) {
+      return rejectWithValue(
+        extractErrorMessage(err, 'Failed to remove classroom details')
       );
     }
   }
@@ -641,6 +956,16 @@ const initialState: Form1State = {
   committeeMemberActionError: null,
   committeeMemberActionSuccess: null,
 
+  savingBuildingDetails: false,
+  saveBuildingDetailsError: null,
+  saveBuildingDetailsSuccess: null,
+
+  classRooms: [],
+  savingClassRoom: false,
+  removingClassRoomId: null,
+  classRoomActionError: null,
+  classRoomActionSuccess: null,
+
   activeSectionHeadCode: null,
   activeSectionDetails: null,
   loadingSectionDetails: false,
@@ -668,10 +993,11 @@ const form1Slice = createSlice({
       });
     },
     setSavedAppId: (state, action: PayloadAction<number | null>) => {
-      state.savedAppId =
-        action.payload && action.payload > 0
-          ? action.payload
-          : DEFAULT_FALLBACK_APP_ID;
+      if (action.payload && action.payload > 0) {
+        state.savedAppId = action.payload;
+      } else if (action.payload === null) {
+        state.savedAppId = DEFAULT_FALLBACK_APP_ID;
+      }
     },
     clearActiveSectionDetails: (state) => {
       state.activeSectionHeadCode = null;
@@ -699,6 +1025,15 @@ const form1Slice = createSlice({
       state.committeeMemberActionSuccess = null;
       state.committeeMembersError = null;
     },
+    resetSaveBuildingDetailsStatus: (state) => {
+      state.saveBuildingDetailsError = null;
+      state.saveBuildingDetailsSuccess = null;
+    },
+    resetClassRoomActionStatus: (state) => {
+      state.classRoomActionError = null;
+      state.classRoomActionSuccess = null;
+    },
+    // Call this on logout / fresh login so savedAppId resets cleanly to DEFAULT_FALLBACK_APP_ID (26464)
     resetForm1State: () => initialState,
   },
   extraReducers: (builder) => {
@@ -727,6 +1062,50 @@ const form1Slice = createSlice({
         state.loadingSectionDetails = false;
         state.activeSectionHeadCode = action.payload.headCode;
         state.activeSectionDetails = action.payload.data;
+
+        if (action.payload.extractedAppId > 0) {
+          state.savedAppId = action.payload.extractedAppId;
+        }
+
+        // Parse ClassRoomList when section details arrive
+        const rawSec = action.payload.data;
+        let rawRoomList: unknown[] = [];
+
+        if (Array.isArray(rawSec)) {
+          rawRoomList = rawSec;
+        } else if (rawSec && typeof rawSec === 'object') {
+          const obj = rawSec as Record<string, unknown>;
+          const candidate =
+            obj.ClassRoomList ??
+            obj.classRoomList ??
+            obj.classRooms ??
+            obj.ClassRooms ??
+            obj.list ??
+            obj.data;
+
+          if (typeof candidate === 'string' && candidate.trim().length > 0) {
+            try {
+              const parsed = JSON.parse(candidate);
+              if (Array.isArray(parsed)) {
+                rawRoomList = parsed;
+              }
+            } catch {
+              rawRoomList = [];
+            }
+          } else if (Array.isArray(candidate)) {
+            rawRoomList = candidate;
+          }
+        }
+
+        if (
+          rawRoomList.length > 0 ||
+          action.payload.headCode.toLowerCase().includes('class')
+        ) {
+          const fallbackId = state.savedAppId || DEFAULT_FALLBACK_APP_ID;
+          state.classRooms = rawRoomList
+            .map((r) => normalizeClassRoomItem(r, fallbackId))
+            .filter((r): r is ClassRoomItem => r !== null);
+        }
       })
       .addCase(fetchForm1SectionDetails.rejected, (state, action) => {
         state.loadingSectionDetails = false;
@@ -743,7 +1122,9 @@ const form1Slice = createSlice({
       .addCase(saveForm1GeneralDetails.fulfilled, (state, action) => {
         state.savingGeneralDetails = false;
         state.saveGeneralDetailsSuccess = action.payload.message;
-        state.savedAppId = action.payload.appId;
+        if (action.payload.appId > 0) {
+          state.savedAppId = action.payload.appId;
+        }
       })
       .addCase(saveForm1GeneralDetails.rejected, (state, action) => {
         state.savingGeneralDetails = false;
@@ -831,6 +1212,57 @@ const form1Slice = createSlice({
         state.removingCommitteeMemberId = null;
         state.committeeMemberActionError =
           action.payload || 'Failed to remove committee member';
+      })
+
+      // Save Building Details
+      .addCase(saveForm1BuildingDetails.pending, (state) => {
+        state.savingBuildingDetails = true;
+        state.saveBuildingDetailsError = null;
+        state.saveBuildingDetailsSuccess = null;
+      })
+      .addCase(saveForm1BuildingDetails.fulfilled, (state, action) => {
+        state.savingBuildingDetails = false;
+        state.saveBuildingDetailsSuccess = action.payload.message;
+      })
+      .addCase(saveForm1BuildingDetails.rejected, (state, action) => {
+        state.savingBuildingDetails = false;
+        state.saveBuildingDetailsError =
+          action.payload || 'Failed to save Building Details';
+      })
+
+      // Save Classroom Details
+      .addCase(saveForm1ClassRoomDetails.pending, (state) => {
+        state.savingClassRoom = true;
+        state.classRoomActionError = null;
+        state.classRoomActionSuccess = null;
+      })
+      .addCase(saveForm1ClassRoomDetails.fulfilled, (state, action) => {
+        state.savingClassRoom = false;
+        state.classRoomActionSuccess = action.payload.message;
+      })
+      .addCase(saveForm1ClassRoomDetails.rejected, (state, action) => {
+        state.savingClassRoom = false;
+        state.classRoomActionError =
+          action.payload || 'Failed to add classroom details';
+      })
+
+      // Remove Classroom Details
+      .addCase(removeForm1ClassRoomDetails.pending, (state, action) => {
+        state.removingClassRoomId = action.meta.arg.payload.psClassRoomId;
+        state.classRoomActionError = null;
+        state.classRoomActionSuccess = null;
+      })
+      .addCase(removeForm1ClassRoomDetails.fulfilled, (state, action) => {
+        state.removingClassRoomId = null;
+        state.classRoomActionSuccess = action.payload.message;
+        state.classRooms = state.classRooms.filter(
+          (item) => item.psClassRoomId !== action.payload.psClassRoomId
+        );
+      })
+      .addCase(removeForm1ClassRoomDetails.rejected, (state, action) => {
+        state.removingClassRoomId = null;
+        state.classRoomActionError =
+          action.payload || 'Failed to remove classroom details';
       });
   },
 });
@@ -845,6 +1277,8 @@ export const {
   resetSaveManagingCommitteeStatus,
   resetSaveLandDetailsStatus,
   resetCommitteeMemberStatus,
+  resetSaveBuildingDetailsStatus,
+  resetClassRoomActionStatus,
   resetForm1State,
 } = form1Slice.actions;
 

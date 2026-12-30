@@ -9,8 +9,12 @@ import {
   fetchForm1SectionDetails,
 } from '../../redux/form1/form1Slice';
 import { Form1SideBarHead } from '../../redux/form1/form1Types';
-import BuildingDetails from './components/BuildingDetails/BuildingDetails';
-import ClassRoomDetails from './components/ClassRoomDetails/ClassRoomDetails';
+import BuildingDetails, {
+  BuildingDetailsRef,
+} from './components/BuildingDetails/BuildingDetails';
+import ClassRoomDetails, {
+  ClassRoomDetailsRef,
+} from './components/ClassRoomDetails/ClassRoomDetails';
 import CommitteeMembers, {
   CommitteeMembersRef,
 } from './components/CommitteeMembers/CommitteeMembers';
@@ -75,7 +79,8 @@ export function EstablishmentAndUpgradation() {
   const managingCommitteeRef = useRef<ManagingCommitteeRef>(null);
   const committeeMembersRef = useRef<CommitteeMembersRef>(null);
   const landDetailsRef = useRef<LandDetailsRef>(null);
-
+  const buildingDetailsRef = useRef<BuildingDetailsRef>(null);
+  const classRoomDetailsRef = useRef<ClassRoomDetailsRef>(null);
   const [canAccessCommitteeMembers, setCanAccessCommitteeMembers] =
     useState<boolean>(false);
 
@@ -84,6 +89,8 @@ export function EstablishmentAndUpgradation() {
     savingManagingCommittee,
     savingCommitteeMember,
     savingLandDetails,
+    savingBuildingDetails,
+    savingClassRoom,
     savedAppId,
     form1Heads,
     activeSectionHeadCode,
@@ -113,7 +120,28 @@ export function EstablishmentAndUpgradation() {
   const landDetailsHead = useMemo(() => {
     const sideBarHeads = form1Heads?.sideBarHeads ?? [];
     const landIdx = steps.findIndex((s) => s.key === 'land-details');
-    return findHeadForStep(sideBarHeads, 'land-details', landIdx !== -1 ? landIdx : 3);
+    return findHeadForStep(
+      sideBarHeads,
+      'land-details',
+      landIdx !== -1 ? landIdx : 3
+    );
+  }, [form1Heads]);
+
+  // Building Details tab ka specific head object
+  const buildingDetailsHead = useMemo(() => {
+    const sideBarHeads = form1Heads?.sideBarHeads ?? [];
+    const buildingIdx = steps.findIndex((s) => s.key === 'building-details');
+    return findHeadForStep(
+      sideBarHeads,
+      'building-details',
+      buildingIdx !== -1 ? buildingIdx : 4
+    );
+  }, [form1Heads]);
+
+  const classRoomsHead = useMemo(() => {
+    const sideBarHeads = form1Heads?.sideBarHeads ?? [];
+    const idx = steps.findIndex((s) => s.key === 'class-rooms');
+    return findHeadForStep(sideBarHeads, 'class-rooms', idx !== -1 ? idx : 5);
   }, [form1Heads]);
 
   const resolvedAppId = useMemo(() => {
@@ -284,6 +312,20 @@ export function EstablishmentAndUpgradation() {
       return;
     }
 
+    if (activeStep.key === 'building-details' && buildingDetailsRef.current) {
+      const isSaved = await buildingDetailsRef.current.submitForm();
+      if (isSaved) {
+        next();
+      }
+      return;
+    }
+    if (activeStep.key === 'class-rooms' && classRoomDetailsRef.current) {
+      const isSaved = await classRoomDetailsRef.current.submitForm();
+      if (isSaved) {
+        next();
+      }
+      return;
+    }
     if (!hasAppId) {
       return;
     }
@@ -311,6 +353,14 @@ export function EstablishmentAndUpgradation() {
       landDetailsRef.current.resetForm();
       return;
     }
+    if (activeStep.key === 'building-details' && buildingDetailsRef.current) {
+      buildingDetailsRef.current.resetForm();
+      return;
+    }
+    if (activeStep.key === 'class-rooms' && classRoomDetailsRef.current) {
+      classRoomDetailsRef.current.resetForm();
+      return;
+    }
     goTo(0);
   };
 
@@ -318,7 +368,9 @@ export function EstablishmentAndUpgradation() {
     savingGeneralDetails ||
     savingManagingCommittee ||
     savingCommitteeMember ||
-    savingLandDetails;
+    savingLandDetails ||
+    savingBuildingDetails ||
+    savingClassRoom;
 
   const stepViews: Record<string, React.ReactNode> = {
     general: <GeneralInformation ref={generalInfoRef} />,
@@ -340,8 +392,20 @@ export function EstablishmentAndUpgradation() {
         headCode={landDetailsHead?.headCode}
       />
     ),
-    'building-details': <BuildingDetails />,
-    'class-rooms': <ClassRoomDetails />,
+    'building-details': (
+      <BuildingDetails
+        ref={buildingDetailsRef}
+        appId={resolvedAppId}
+        headCode={buildingDetailsHead?.headCode}
+      />
+    ),
+    'class-rooms': (
+      <ClassRoomDetails
+        ref={classRoomDetailsRef}
+        appId={resolvedAppId}
+        headCode={classRoomsHead?.headCode}
+      />
+    ),
     'staff-statement': <StaffStatement />,
     'staff-details': <StaffDetails />,
     'fee-structure': <FeeStructure />,

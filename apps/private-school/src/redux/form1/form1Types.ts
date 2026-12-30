@@ -154,6 +154,74 @@ export interface SaveLandDetailsPayload {
   isSizraAttached: boolean;
   isEaslyApproachable: boolean;
 }
+export interface BuildingOtherRoomPayload {
+  roomType: string;
+  lentered: boolean;
+  length: string;
+  breadth: string;
+  height: string;
+}
+
+export interface SaveBuildingDetailsPayload {
+  appId: number;
+  isPlanAttached: boolean;
+  coveredArea: number;
+  groundCoverage: number;
+  coveredPercentage: number;
+  totalCoveredArea: number;
+  far: string;
+  totalRooms: number;
+  noOfClassRooms: number;
+  sizeNewSchool: string;
+  sizeExistingSchool: string;
+  isStairsNewSchool: boolean;
+  stairSizeNewSchool: string;
+  isStairsExistingSchool: boolean;
+  stairSizeExistingSchool: string;
+  isRampNewSchool: boolean;
+  rampSizeNewSchool: string;
+  isRampExistingSchool: boolean;
+  rampSizeExistingSchool: string;
+  laboratory: string;
+  isDirinkingWaterFacility: boolean;
+  modeOfSupply: string;
+  isSeparateToilets: boolean;
+  noOfToiletsGirls: number;
+  noOfToiletsBoys: number;
+  isLibraryProvision: number;
+  noOfBooks: number;
+  otherRooms: BuildingOtherRoomPayload[];
+}
+
+export interface ClassRoomItem {
+  psClassRoomId: number;
+  appId: number;
+  total_Rooms: number;
+  lentered: boolean;
+  length: string;
+  breadth: string;
+  height: string;
+  area_SqFtEeachRoom: string;
+  noOfStudentsToBeAdjustment: number;
+  totalNoOfStudents: number;
+}
+
+export interface SaveClassRoomDetailsPayload {
+  appId: number;
+  total_Rooms: number;
+  lentered: boolean;
+  length: string;
+  breadth: string;
+  height: string;
+  area_SqFtEeachRoom: string;
+  noOfStudentsToBeAdjustment: number;
+  totalNoOfStudents: number;
+}
+
+export interface RemoveClassRoomDetailsPayload {
+  appId: number;
+  psClassRoomId: number;
+}
 
 export interface Form1State extends Form1MasterData {
   loadingByKey: Record<Form1MasterKey, boolean>;
@@ -181,6 +249,18 @@ export interface Form1State extends Form1MasterData {
   removingCommitteeMemberId: number | null;
   committeeMemberActionError: string | null;
   committeeMemberActionSuccess: string | null;
+
+  // Building details save state
+  savingBuildingDetails: boolean;
+  saveBuildingDetailsError: string | null;
+  saveBuildingDetailsSuccess: string | null;
+
+  // class room details save state
+  classRooms: ClassRoomItem[];
+  savingClassRoom: boolean;
+  removingClassRoomId: number | null;
+  classRoomActionError: string | null;
+  classRoomActionSuccess: string | null;
 
   // Separate dedicated store for active tab's /Form1/GetForm1SectionDetails response
   activeSectionHeadCode: string | null;
