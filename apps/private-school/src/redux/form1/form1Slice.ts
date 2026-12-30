@@ -41,8 +41,10 @@ const MASTER_ENDPOINTS: Record<Form1MasterKey, string> = {
   classRanges: '/Form1/GetClassRange',
   extendedYesNo: '/Form1/GetExtendedYesNo',
   ownerTypes: '/Form1/GetOwnerType',
+  provisionLaboratory:'/Form1/GetProvisionLaboratory',
   form1Heads: '/Form1/GetForm1Heads',
 };
+
 const normalizeClassRoomItem = (
   raw: unknown,
   fallbackAppId: number
@@ -914,6 +916,7 @@ const initialLoadingByKey: Record<Form1MasterKey, boolean> = {
   classRanges: false,
   extendedYesNo: false,
   ownerTypes: false,
+  provisionLaboratory:false,
   form1Heads: false,
 };
 
@@ -929,6 +932,7 @@ const initialState: Form1State = {
   classRanges: [],
   extendedYesNo: [],
   ownerTypes: [],
+  provisionLaboratory:[],
   form1Heads: null,
 
   loadingByKey: { ...initialLoadingByKey },

@@ -1,4 +1,10 @@
-import { forwardRef, useEffect, useImperativeHandle, useState } from 'react';
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useState,
+} from 'react';
 import {
   Alert,
   Checkbox,
@@ -17,11 +23,7 @@ import {
 } from '@mantine/core';
 import './BuildingDetails.css';
 import FormSectionTitle from '../../../../common/components/FormSectionTitle/FormSectionTitle';
-import {
-  laboratoryOptions,
-  otherRooms,
-  yesNoOptions,
-} from '../../data/options';
+import { otherRooms, toSelectOptions, yesNoOptions } from '../../data/options';
 import { useAppDispatch, useAppSelector } from '../../../../redux/hooks';
 import {
   DEFAULT_FALLBACK_APP_ID,
@@ -77,7 +79,9 @@ const pickVal = (obj: Record<string, unknown>, ...keys: string[]): unknown => {
     if (k in obj && obj[k] !== undefined && obj[k] !== null) return obj[k];
   }
   const lowerMap = new Map<string, unknown>();
-  Object.entries(obj).forEach(([k, v]) => lowerMap.set(k.trim().toLowerCase(), v));
+  Object.entries(obj).forEach(([k, v]) =>
+    lowerMap.set(k.trim().toLowerCase(), v)
+  );
   for (const k of keys) {
     const val = lowerMap.get(k.trim().toLowerCase());
     if (val !== undefined && val !== null) return val;
@@ -102,6 +106,18 @@ const normalizeRoomName = (name: string): string =>
     .replace(/[^a-z0-9]/g, '')
     .trim();
 
+// Helper: keep strictly numeric IDs only (ignores any legacy text values like "Physics" or "Chemistry")
+const extractNumericIds = (values: string[]): string[] => {
+  const uniqueIds = new Set<string>();
+  values.forEach((v) => {
+    const trimmed = String(v).trim();
+    if (/^\d+$/.test(trimmed)) {
+      uniqueIds.add(trimmed);
+    }
+  });
+  return Array.from(uniqueIds).sort((a, b) => Number(a) - Number(b));
+};
+
 /* Step 5 of Form-I: Building Details */
 export const BuildingDetails = forwardRef<
   BuildingDetailsRef,
@@ -111,13 +127,36 @@ export const BuildingDetails = forwardRef<
 
   const {
     savedAppId,
+    provisionLaboratory,
     activeSectionDetails,
     activeSectionHeadCode,
     loadingSectionDetails,
     saveBuildingDetailsError,
     saveBuildingDetailsSuccess,
+
     form1Heads,
   } = useAppSelector((state) => state.form1);
+
+  const laboratoryOptions = useMemo(() => {
+    if (!Array.isArray(provisionLaboratory)) return [];
+    return provisionLaboratory
+      .map((item) => {
+        if (item && typeof item === 'object') {
+          const obj = item as Record<string, unknown>;
+          const rawId = pickVal(obj, 'id', 'Id', 'ID', 'value');
+          const rawName = pickVal(obj, 'name', 'Name', 'label', 'title');
+          const idStr = rawId !== undefined ? String(rawId).trim() : '';
+          if (/^\d+$/.test(idStr) && rawName !== undefined) {
+            return {
+              value: idStr,
+              label: String(rawName).trim(),
+            };
+          }
+        }
+        return null;
+      })
+      .filter((opt): opt is { value: string; label: string } => opt !== null);
+  }, [provisionLaboratory]);
 
   const activeAppId =
     appId && appId > 0
@@ -157,7 +196,9 @@ export const BuildingDetails = forwardRef<
   const [sizeExistingSchool, setSizeExistingSchool] = useState<string>('');
 
   // Section D: Stairs
-  const [isStairsNewSchool, setIsStairsNewSchool] = useState<'Yes' | 'No'>('No');
+  const [isStairsNewSchool, setIsStairsNewSchool] = useState<'Yes' | 'No'>(
+    'No'
+  );
   const [stairSizeNewSchool, setStairSizeNewSchool] = useState<string>('');
   const [isStairsExistingSchool, setIsStairsExistingSchool] = useState<
     'Yes' | 'No'
@@ -174,7 +215,7 @@ export const BuildingDetails = forwardRef<
   const [rampSizeExistingSchool, setRampSizeExistingSchool] =
     useState<string>('');
 
-  // Section F: Laboratory
+  // Section F: Laboratory (stores strictly numeric IDs as strings, e.g. ['1', '2', '3'])
   const [selectedLabs, setSelectedLabs] = useState<string[]>([]);
 
   // Section G: Drinking Water & Sanitation
@@ -374,16 +415,35 @@ export const BuildingDetails = forwardRef<
       setRampSizeExistingSchool(String(rmSzEx));
     }
 
-    const labVal = pickVal(data, 'laboratory', 'Laboratory');
+    // Section F: Laboratory (strictly keep numeric IDs only; strip out any old text strings)
+    const labVal = pickVal(
+      data,
+      'laboratory',
+      'Laboratory',
+      'provisionLaboratory',
+      'ProvisionLaboratory'
+    );
     if (typeof labVal === 'string' && labVal.trim().length > 0) {
-      setSelectedLabs(
-        labVal
-          .split(',')
-          .map((item) => item.trim())
-          .filter(Boolean)
-      );
+      setSelectedLabs(extractNumericIds(labVal.split(',')));
+    } else if (typeof labVal === 'number') {
+      setSelectedLabs(extractNumericIds([String(labVal)]));
     } else if (Array.isArray(labVal)) {
-      setSelectedLabs(labVal.map((item) => String(item).trim()));
+      const rawTokens = labVal.map((item) => {
+        if (item && typeof item === 'object') {
+          const id = pickVal(
+            item as Record<string, unknown>,
+            'id',
+            'Id',
+            'ID',
+            'value'
+          );
+          return id !== undefined ? String(id) : '';
+        }
+        return String(item);
+      });
+      setSelectedLabs(extractNumericIds(rawTokens));
+    } else {
+      setSelectedLabs([]);
     }
 
     const dwVal = pickVal(
@@ -679,6 +739,8 @@ export const BuildingDetails = forwardRef<
       })
     );
 
+    const sanitizedLabIds = extractNumericIds(selectedLabs).join(',');
+
     const payload: SaveBuildingDetailsPayload = {
       appId: activeAppId,
       isPlanAttached: isPlanAttached === 'Yes',
@@ -703,7 +765,7 @@ export const BuildingDetails = forwardRef<
       isRampExistingSchool: isRampExistingSchool === 'Yes',
       rampSizeExistingSchool:
         isRampExistingSchool === 'No' ? rampSizeExistingSchool.trim() : '',
-      laboratory: selectedLabs.join(', '),
+      laboratory: sanitizedLabIds,
       isDirinkingWaterFacility: isDirinkingWaterFacility === 'Yes',
       modeOfSupply:
         isDirinkingWaterFacility === 'Yes' ? modeOfSupply.trim() : '',
@@ -1065,8 +1127,7 @@ export const BuildingDetails = forwardRef<
               onChange={(val) => {
                 const next = (val as 'Yes' | 'No') || 'No';
                 setIsStairsExistingSchool(next);
-                if (next === 'Yes')
-                  clearFieldErrors('stairSizeExistingSchool');
+                if (next === 'Yes') clearFieldErrors('stairSizeExistingSchool');
               }}
               withAsterisk
             />
@@ -1160,10 +1221,13 @@ export const BuildingDetails = forwardRef<
       {/* F. Provision of laboratory */}
       <Stack gap="xs">
         <FormSectionTitle letter="F" title="Provision of Laboratory" />
-        <Checkbox.Group value={selectedLabs} onChange={setSelectedLabs}>
+        <Checkbox.Group
+          value={selectedLabs}
+          onChange={(vals) => setSelectedLabs(extractNumericIds(vals))}
+        >
           <SimpleGrid cols={{ base: 2, sm: 3, md: 4 }} spacing="sm">
             {laboratoryOptions.map((lab) => (
-              <Checkbox key={lab} value={lab} label={lab} />
+              <Checkbox key={lab.value} value={lab.value} label={lab.label} />
             ))}
           </SimpleGrid>
         </Checkbox.Group>

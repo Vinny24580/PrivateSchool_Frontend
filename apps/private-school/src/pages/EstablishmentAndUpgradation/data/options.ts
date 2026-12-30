@@ -18,44 +18,9 @@ export const streamData: StreamOption[] = [
   { id: 2, name: 'Commerce' },
   { id: 3, name: 'Science' },
 ];
-export const curriculumOptions: string[] = [];
+
 export const schemes: string[] = [];
 export const yesNoOptions: string[] = ['Yes', 'No'];
-
-/*
-  Dropdown options for Form-I > Land Details
-  TODO: fill these in, or load them from your API.
-*/
-export const ownershipTypes: string[] = [];
-
-/*
-  Haryana districts for the Lessor address.
-  TODO: replace with your API list if districts come from the backend.
-*/
-export const districtsData: string[] = [
-  'Ambala',
-  'Bhiwani',
-  'Charkhi Dadri',
-  'Faridabad',
-  'Fatehabad',
-  'Gurugram',
-  'Hisar',
-  'Jhajjar',
-  'Jind',
-  'Kaithal',
-  'Karnal',
-  'Kurukshetra',
-  'Mahendragarh',
-  'Nuh',
-  'Palwal',
-  'Panchkula',
-  'Panipat',
-  'Rewari',
-  'Rohtak',
-  'Sirsa',
-  'Sonipat',
-  'Yamunanagar',
-];
 
 /* Form-I > Building Details */
 export const otherRooms: string[] = [
@@ -68,21 +33,6 @@ export const otherRooms: string[] = [
   'Science Lab',
   'Computer Lab',
   'Store Room',
-];
-
-export const laboratoryOptions: string[] = [
-  'Science',
-  'Composite Science',
-  'Physics',
-  'Multimedia',
-  'Geography',
-  'Mathematics',
-  'Functional English',
-  'Computer',
-  'Chemistry',
-  'Biology',
-  'Music',
-  'Other',
 ];
 
 // Form-I > Staff Details

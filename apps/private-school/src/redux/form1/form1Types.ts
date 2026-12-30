@@ -39,6 +39,7 @@ export interface Form1MasterData {
   classRanges: MasterDropdownItem[];
   extendedYesNo: MasterDropdownItem[];
   ownerTypes: MasterDropdownItem[];
+  provisionLaboratory: MasterDropdownItem[];
   form1Heads: Form1HeadsData | null;
 }
 
@@ -67,7 +68,7 @@ export interface SaveGeneralDetailsPayload {
   cdBlock: string | null;
   assembConstituency: string;
   mobile: string;
-  teleNum: string;
+  teleNum: string | null;
   email: string;
   address: string;
   sectorMohalla: string;

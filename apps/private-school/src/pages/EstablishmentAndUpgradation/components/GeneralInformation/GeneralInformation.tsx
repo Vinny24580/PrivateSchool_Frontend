@@ -8,10 +8,10 @@ import {
 import {
   Alert,
   Box,
+  Checkbox,
   Divider,
   Group,
   NumberInput,
-  Radio,
   Select,
   SimpleGrid,
   Stack,
@@ -40,7 +40,7 @@ export interface GeneralInfoFormValues {
   classRangeId: string | null;
   orderNo: string;
   orderDate: Date | null;
-  stream: string;
+  streams: string[];
   grantAuthorityId: string | null;
   areaTypeId: string | null;
   plotNo: string;
@@ -78,7 +78,7 @@ interface GenInfoApiResponse {
   NameOfSchool?: string;
   Stage?: number;
   ClassRangeId?: number;
-  Streams?: string;
+  Streams?: string | null;
   ProvisionalRecoGrantBy?: number;
   ProvisionalRecoOrderNo?: string | null;
   ProvisionalRecoOrderDate?: string | null;
@@ -114,7 +114,7 @@ const initialFormState: GeneralInfoFormValues = {
   classRangeId: null,
   orderNo: '',
   orderDate: null,
-  stream: '',
+  streams: [],
   grantAuthorityId: null,
   areaTypeId: null,
   plotNo: '',
@@ -187,6 +187,13 @@ export const GeneralInformation = forwardRef<GeneralInformationRef>(
       ) {
         const data = activeSectionDetails as GenInfoApiResponse;
 
+        const parsedStreams =
+          typeof data.Streams === 'string' && data.Streams.trim() !== ''
+            ? data.Streams.split(',')
+                .map((id) => id.trim())
+                .filter(Boolean)
+            : [];
+
         setFormData({
           applicationTypeId:
             data.PriSchoolEstbType != null
@@ -202,7 +209,7 @@ export const GeneralInformation = forwardRef<GeneralInformationRef>(
           orderDate: data.ProvisionalRecoOrderDate
             ? new Date(data.ProvisionalRecoOrderDate)
             : null,
-          stream: data.Streams ?? '',
+          streams: parsedStreams,
           grantAuthorityId:
             data.ProvisionalRecoGrantBy != null
               ? String(data.ProvisionalRecoGrantBy)
@@ -286,8 +293,9 @@ export const GeneralInformation = forwardRef<GeneralInformationRef>(
       if (!formData.orderDate) {
         newErrors.orderDate = 'Order Date is required';
       }
-      if (isSrSec && !formData.stream) {
-        newErrors.stream = 'Please select a stream for Senior Secondary stage';
+      if (isSrSec && formData.streams.length === 0) {
+        newErrors.streams =
+          'Please select at least one stream for Senior Secondary stage';
       }
       if (!formData.grantAuthorityId) {
         newErrors.grantAuthorityId = 'Recognition authority is required';
@@ -391,7 +399,7 @@ export const GeneralInformation = forwardRef<GeneralInformationRef>(
           nameOfSchool: formData.schoolName.trim(),
           stage: Number(formData.schoolStageId) || 0,
           classRangeId: Number(formData.classRangeId) || 0,
-          streams: isSrSec ? formData.stream : '',
+          streams: isSrSec ? formData.streams.join(',') : '',
           provisionalRecoGrantBy: Number(formData.grantAuthorityId) || 0,
           provisionalRecoOrderNo: formData.orderNo.trim() || null,
           provisionalRecoOrderDate: formatDateForApi(formData.orderDate),
@@ -572,7 +580,7 @@ export const GeneralInformation = forwardRef<GeneralInformationRef>(
                 updateField('schoolStageId', stageVal);
                 updateField('classRangeId', null);
                 if (Number(stageVal) !== 4) {
-                  updateField('stream', '');
+                  updateField('streams', []);
                 }
               }}
               error={errors.schoolStageId}
@@ -601,20 +609,20 @@ export const GeneralInformation = forwardRef<GeneralInformationRef>(
             />
           </SimpleGrid>
 
-          <Radio.Group
+          <Checkbox.Group
             label="Senior Secondary stage: stream for which permission / upgradation is sought"
             withAsterisk={isSrSec}
-            value={isSrSec ? formData.stream : ''}
-            error={errors.stream}
-            onChange={(val) => {
+            value={isSrSec ? formData.streams : []}
+            error={errors.streams}
+            onChange={(vals) => {
               if (isSrSec) {
-                updateField('stream', val);
+                updateField('streams', vals);
               }
             }}
           >
             <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="sm" mt={6}>
               {streamData.map((stream) => (
-                <Radio.Card
+                <Checkbox.Card
                   key={stream.id}
                   value={String(stream.id)}
                   disabled={!isSrSec}
@@ -625,19 +633,15 @@ export const GeneralInformation = forwardRef<GeneralInformationRef>(
                   }}
                 >
                   <Group gap="xs" wrap="nowrap">
-                    <Radio.Indicator
-                      iconColor="white"
-                      color="blue.9"
-                      disabled={!isSrSec}
-                    />
+                    <Checkbox.Indicator color="blue.9" disabled={!isSrSec} />
                     <Text size="sm" fw={500}>
                       {stream.name}
                     </Text>
                   </Group>
-                </Radio.Card>
+                </Checkbox.Card>
               ))}
             </SimpleGrid>
-          </Radio.Group>
+          </Checkbox.Group>
 
           <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
             <Select
