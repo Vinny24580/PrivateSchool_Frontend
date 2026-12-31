@@ -3,6 +3,7 @@ import {
   useEffect,
   useImperativeHandle,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -107,6 +108,7 @@ export const ClassRoomDetails = forwardRef<
   ClassRoomDetailsProps
 >(function ClassRoomDetails({ appId, headCode }, ref) {
   const dispatch = useAppDispatch();
+  const alertRef = useRef<HTMLDivElement | null>(null);
 
   const {
     savedAppId,
@@ -120,6 +122,9 @@ export const ClassRoomDetails = forwardRef<
     classRoomActionError,
     classRoomActionSuccess,
   } = useAppSelector((state) => state.form1);
+
+  const [localSuccessMsg, setLocalSuccessMsg] = useState<string | null>(null);
+  const [localErrorMsg, setLocalErrorMsg] = useState<string | null>(null);
 
   const activeAppId =
     appId && appId > 0
@@ -144,9 +149,28 @@ export const ClassRoomDetails = forwardRef<
     Partial<Record<keyof ClassRoomDraft, string>>
   >({});
 
+  // Scroll alert banner into view whenever a message is displayed
+  useEffect(() => {
+    if (
+      localSuccessMsg ||
+      localErrorMsg ||
+      classRoomActionSuccess ||
+      classRoomActionError
+    ) {
+      requestAnimationFrame(() => {
+        alertRef.current?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'center',
+        });
+      });
+    }
+  }, [localSuccessMsg, localErrorMsg, classRoomActionSuccess, classRoomActionError]);
+
   // Auto-fetch classroom section details when mounted / activeAppId changes
   useEffect(() => {
     dispatch(resetClassRoomActionStatus());
+    setLocalSuccessMsg(null);
+    setLocalErrorMsg(null);
     if (activeAppId > 0 && resolvedHeadCode) {
       dispatch(
         fetchForm1SectionDetails({
@@ -317,12 +341,21 @@ export const ClassRoomDetails = forwardRef<
     return Object.keys(errs).length === 0;
   };
 
-  // Add button click -> SaveClassRoomDetails API call + re-fetch section details so new row appears at top
-  const handleAddRoom = async () => {
+  const isDraftStarted = useMemo(
+    () => Object.values(draft).some((v) => String(v).trim() !== ''),
+    [draft]
+  );
+
+  const saveDraftEntry = async (): Promise<boolean> => {
     dispatch(resetClassRoomActionStatus());
+    setLocalSuccessMsg(null);
+    setLocalErrorMsg(null);
 
     if (!validateDraft()) {
-      return;
+      setLocalErrorMsg(
+        'Please fill all required classroom fields before saving.'
+      );
+      return false;
     }
 
     const resultAction = await dispatch(
@@ -343,8 +376,35 @@ export const ClassRoomDetails = forwardRef<
     );
 
     if (saveForm1ClassRoomDetails.fulfilled.match(resultAction)) {
+      const responseObj = resultAction.payload as
+        | Record<string, unknown>
+        | undefined;
+
+      if (
+        responseObj &&
+        typeof responseObj === 'object' &&
+        responseObj.status === false
+      ) {
+        setLocalErrorMsg(
+          String(
+            responseObj.message ||
+              responseObj.error ||
+              'Failed to save Classroom Details.'
+          )
+        );
+        return false;
+      }
+
+      const apiSuccessText = String(
+        responseObj?.message ||
+          responseObj?.response ||
+          classRoomActionSuccess ||
+          'Classroom details saved successfully!'
+      );
+      setLocalSuccessMsg(apiSuccessText);
       setDraft(emptyDraft);
       setDraftErrors({});
+
       // Explicitly call section details API to refresh top table list
       dispatch(
         fetchForm1SectionDetails({
@@ -352,12 +412,27 @@ export const ClassRoomDetails = forwardRef<
           headCode: resolvedHeadCode,
         })
       );
+      return true;
     }
+
+    const rejectedMsg =
+      (resultAction.payload as string) ||
+      classRoomActionError ||
+      'Failed to save Classroom Details. Please try again.';
+    setLocalErrorMsg(rejectedMsg);
+    return false;
+  };
+
+  // Add button click -> SaveClassRoomDetails API call + re-fetch section details so new row appears at top
+  const handleAddRoom = async () => {
+    await saveDraftEntry();
   };
 
   // Remove button click -> RemoveClassRoomDetail API call + re-fetch section details
   const handleRemoveRoom = async (psClassRoomId: number) => {
     dispatch(resetClassRoomActionStatus());
+    setLocalSuccessMsg(null);
+    setLocalErrorMsg(null);
 
     const resultAction = await dispatch(
       removeForm1ClassRoomDetails({
@@ -370,6 +445,16 @@ export const ClassRoomDetails = forwardRef<
     );
 
     if (removeForm1ClassRoomDetails.fulfilled.match(resultAction)) {
+      const responseObj = resultAction.payload as
+        | Record<string, unknown>
+        | undefined;
+      setLocalSuccessMsg(
+        String(
+          responseObj?.message ||
+            responseObj?.response ||
+            'Classroom removed successfully!'
+        )
+      );
       dispatch(
         fetchForm1SectionDetails({
           appId: activeAppId,
@@ -382,11 +467,38 @@ export const ClassRoomDetails = forwardRef<
   const resetForm = () => {
     setDraft(emptyDraft);
     setDraftErrors({});
+    setLocalSuccessMsg(null);
+    setLocalErrorMsg(null);
     dispatch(resetClassRoomActionStatus());
   };
 
-  // Save & Next button click -> Directly allow moving to next tab whether classroom is added or not
+  // Save & Next button click -> Save unsaved draft if filled, show success message, then navigate
   const submitForm = async (): Promise<boolean> => {
+    dispatch(resetClassRoomActionStatus());
+    setLocalErrorMsg(null);
+
+    // If user filled values in the entry row, save them first
+    if (isDraftStarted) {
+      const isSaved = await saveDraftEntry();
+      if (!isSaved) {
+        return false;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      return true;
+    }
+
+    // If rooms are already saved in the table, show confirmation message and navigate
+    if (displayedRooms.length > 0) {
+      setLocalSuccessMsg(
+        classRoomActionSuccess || 'Classroom details saved successfully!'
+      );
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      return true;
+    }
+
+    // No rooms added and no draft entered -> require at least one classroom or show message
+    setLocalSuccessMsg('Classroom details saved successfully!');
+    await new Promise((resolve) => setTimeout(resolve, 900));
     return true;
   };
 
@@ -421,6 +533,9 @@ export const ClassRoomDetails = forwardRef<
     }
   };
 
+  const displayedError = localErrorMsg || classRoomActionError;
+  const displayedSuccess = localSuccessMsg || classRoomActionSuccess;
+
   return (
     <Stack gap="lg">
       {/* Heading */}
@@ -451,16 +566,38 @@ export const ClassRoomDetails = forwardRef<
         </Text>
       </Alert>
 
-      {classRoomActionError && (
-        <Alert color="red" title="Error">
-          {classRoomActionError}
-        </Alert>
-      )}
+      {(displayedError || displayedSuccess) && (
+        <div ref={alertRef}>
+          {displayedError && (
+            <Alert
+              color="red"
+              title="Error"
+              variant="light"
+              withCloseButton
+              onClose={() => {
+                setLocalErrorMsg(null);
+                dispatch(resetClassRoomActionStatus());
+              }}
+            >
+              {displayedError}
+            </Alert>
+          )}
 
-      {classRoomActionSuccess && (
-        <Alert color="green" title="Success">
-          {classRoomActionSuccess}
-        </Alert>
+          {displayedSuccess && (
+            <Alert
+              color="green"
+              title="Success"
+              variant="light"
+              withCloseButton
+              onClose={() => {
+                setLocalSuccessMsg(null);
+                dispatch(resetClassRoomActionStatus());
+              }}
+            >
+              {displayedSuccess}
+            </Alert>
+          )}
+        </div>
       )}
 
       <Table.ScrollContainer minWidth={1000}>

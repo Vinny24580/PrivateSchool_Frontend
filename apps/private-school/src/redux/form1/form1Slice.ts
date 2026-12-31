@@ -24,6 +24,7 @@ import {
   ClassRoomItem,
   SaveClassRoomDetailsPayload,
   RemoveClassRoomDetailPayload,
+  SaveStaffStatementPayload,
 } from './form1Types';
 import { apiInstance } from '../api';
 
@@ -41,7 +42,7 @@ const MASTER_ENDPOINTS: Record<Form1MasterKey, string> = {
   classRanges: '/Form1/GetClassRange',
   extendedYesNo: '/Form1/GetExtendedYesNo',
   ownerTypes: '/Form1/GetOwnerType',
-  provisionLaboratory:'/Form1/GetProvisionLaboratory',
+  provisionLaboratory: '/Form1/GetProvisionLaboratory',
   form1Heads: '/Form1/GetForm1Heads',
 };
 
@@ -904,6 +905,26 @@ export const removeForm1ClassRoomDetails = createAsyncThunk<
   }
 );
 
+export const saveForm1StaffStatement = createAsyncThunk<
+  unknown,
+  SaveStaffStatementPayload,
+  { rejectValue: string }
+>('form1/saveStaffStatement', async (payload, { rejectWithValue }) => {
+  try {
+    const response = await apiInstance.post(
+      '/Form1/SaveStaffStatement',
+      payload
+    );
+    return response.data;
+  } catch (error: any) {
+    const message =
+      error?.response?.data?.message ||
+      error?.message ||
+      'Failed to save staff statement.';
+    return rejectWithValue(message);
+  }
+});
+
 const initialLoadingByKey: Record<Form1MasterKey, boolean> = {
   applicationTypes: false,
   schoolStages: false,
@@ -916,7 +937,7 @@ const initialLoadingByKey: Record<Form1MasterKey, boolean> = {
   classRanges: false,
   extendedYesNo: false,
   ownerTypes: false,
-  provisionLaboratory:false,
+  provisionLaboratory: false,
   form1Heads: false,
 };
 
@@ -932,7 +953,7 @@ const initialState: Form1State = {
   classRanges: [],
   extendedYesNo: [],
   ownerTypes: [],
-  provisionLaboratory:[],
+  provisionLaboratory: [],
   form1Heads: null,
 
   loadingByKey: { ...initialLoadingByKey },
@@ -969,6 +990,9 @@ const initialState: Form1State = {
   removingClassRoomId: null,
   classRoomActionError: null,
   classRoomActionSuccess: null,
+
+  savingStaffStatement: false,
+  staffStatementError: null,
 
   activeSectionHeadCode: null,
   activeSectionDetails: null,
@@ -1267,6 +1291,20 @@ const form1Slice = createSlice({
         state.removingClassRoomId = null;
         state.classRoomActionError =
           action.payload || 'Failed to remove classroom details';
+      })
+
+      // Save Staff statement Details
+      .addCase(saveForm1StaffStatement.pending, (state) => {
+        state.savingStaffStatement = true;
+        state.staffStatementError = null;
+      })
+      .addCase(saveForm1StaffStatement.fulfilled, (state) => {
+        state.savingStaffStatement = false;
+      })
+      .addCase(saveForm1StaffStatement.rejected, (state, action) => {
+        state.savingStaffStatement = false;
+        state.staffStatementError =
+          action.payload ?? 'Failed to save staff statement.';
       });
   },
 });

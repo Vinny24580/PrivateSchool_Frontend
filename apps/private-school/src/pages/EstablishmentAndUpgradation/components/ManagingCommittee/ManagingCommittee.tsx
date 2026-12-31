@@ -1,4 +1,10 @@
-import { forwardRef, useEffect, useImperativeHandle, useState } from 'react';
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
 import {
   Alert,
   Divider,
@@ -178,6 +184,7 @@ export const ManagingCommittee = forwardRef<
   ManagingCommitteeProps
 >(({ appId: propAppId, headCode: propHeadCode, onEligibilityChange }, ref) => {
   const dispatch = useAppDispatch();
+  const alertRef = useRef<HTMLDivElement | null>(null);
   const {
     savedAppId,
     form1Heads,
@@ -194,6 +201,7 @@ export const ManagingCommittee = forwardRef<
     Partial<Record<keyof ManagingCommitteeFormValues, string>>
   >({});
   const [localError, setLocalError] = useState<string | null>(null);
+  const [localSuccessMsg, setLocalSuccessMsg] = useState<string | null>(null);
 
   const managingHead = form1Heads?.sideBarHeads?.find((h) => {
     const code = (h.headCode || '').toLowerCase();
@@ -221,6 +229,28 @@ export const ManagingCommittee = forwardRef<
     if (savedAppId && savedAppId > 0) return savedAppId;
     return DEFAULT_FALLBACK_APP_ID;
   })();
+
+  // Scroll alert banner into view whenever success or error appears
+  useEffect(() => {
+    if (
+      localError ||
+      saveManagingCommitteeError ||
+      localSuccessMsg ||
+      saveManagingCommitteeSuccess
+    ) {
+      requestAnimationFrame(() => {
+        alertRef.current?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'center',
+        });
+      });
+    }
+  }, [
+    localError,
+    saveManagingCommitteeError,
+    localSuccessMsg,
+    saveManagingCommitteeSuccess,
+  ]);
 
   useEffect(() => {
     if (resolvedAppId > 0 && resolvedHeadCode) {
@@ -365,6 +395,9 @@ export const ManagingCommittee = forwardRef<
     if (localError) {
       setLocalError(null);
     }
+    if (localSuccessMsg) {
+      setLocalSuccessMsg(null);
+    }
     if (errors[field]) {
       setErrors((prev) => ({ ...prev, [field]: undefined }));
     }
@@ -428,11 +461,14 @@ export const ManagingCommittee = forwardRef<
 
   const submitForm = async (): Promise<boolean> => {
     setLocalError(null);
+    setLocalSuccessMsg(null);
+    dispatch(resetSaveManagingCommitteeStatus());
 
     if (!validate()) {
       setLocalError(
         'Please fill all mandatory fields correctly before proceeding.'
       );
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       return false;
     }
 
@@ -457,8 +493,35 @@ export const ManagingCommittee = forwardRef<
     const result = await dispatch(saveForm1ManagingCommittee(payload));
 
     if (saveForm1ManagingCommittee.fulfilled.match(result)) {
+      const responseObj = result.payload as Record<string, unknown> | undefined;
+
+      if (
+        responseObj &&
+        typeof responseObj === 'object' &&
+        responseObj.status === false
+      ) {
+        setLocalError(
+          String(
+            responseObj.message ||
+              responseObj.error ||
+              'Failed to save Managing Committee.'
+          )
+        );
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return false;
+      }
+
       const isAllowed = isCompoYes && payload.noOfMember > 0;
       onEligibilityChange?.(isAllowed, isAllowed ? payload.noOfMember : 0);
+
+      const apiSuccessText = String(
+        responseObj?.message ||
+          responseObj?.response ||
+          saveManagingCommitteeSuccess ||
+          'Managing Committee details saved successfully!'
+      );
+      setLocalSuccessMsg(apiSuccessText);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
 
       if (resolvedAppId > 0 && resolvedHeadCode) {
         dispatch(
@@ -468,9 +531,13 @@ export const ManagingCommittee = forwardRef<
           })
         );
       }
+
+      // Pause briefly so the user sees the green success message before moving to the next page
+      await new Promise((resolve) => setTimeout(resolve, 900));
       return true;
     }
 
+    window.scrollTo({ top: 0, behavior: 'smooth' });
     return false;
   };
 
@@ -478,6 +545,7 @@ export const ManagingCommittee = forwardRef<
     setValues(INITIAL_VALUES);
     setErrors({});
     setLocalError(null);
+    setLocalSuccessMsg(null);
     onEligibilityChange?.(false, 0);
     dispatch(resetSaveManagingCommitteeStatus());
   };
@@ -488,6 +556,7 @@ export const ManagingCommittee = forwardRef<
   }));
 
   const activeErrorMessage = localError || saveManagingCommitteeError;
+  const activeSuccessMessage = localSuccessMsg || saveManagingCommitteeSuccess;
   const isMemberInputDisabled = !isYes(values.isCompoMgmtComm);
   const isDetailsTextareaDisabled = !isYes(values.isSocityRunningAnywhereElse);
 
@@ -509,29 +578,36 @@ export const ManagingCommittee = forwardRef<
         </Alert>
       )}
 
-      {activeErrorMessage && (
-        <Alert
-          icon={<IconAlertCircle size={16} />}
-          color="red"
-          title={activeErrorMessage}
-          withCloseButton
-          onClose={() => {
-            setLocalError(null);
-            dispatch(resetSaveManagingCommitteeStatus());
-          }}
-        />
-      )}
+      {(activeErrorMessage || activeSuccessMessage) && (
+        <div ref={alertRef}>
+          {activeErrorMessage && (
+            <Alert
+              icon={<IconAlertCircle size={16} />}
+              color="red"
+              title={activeErrorMessage}
+              withCloseButton
+              onClose={() => {
+                setLocalError(null);
+                dispatch(resetSaveManagingCommitteeStatus());
+              }}
+            />
+          )}
 
-      {saveManagingCommitteeSuccess && !activeErrorMessage && (
-        <Alert
-          icon={<IconCheck size={16} />}
-          color="green"
-          title="Success"
-          withCloseButton
-          onClose={() => dispatch(resetSaveManagingCommitteeStatus())}
-        >
-          {saveManagingCommitteeSuccess}
-        </Alert>
+          {activeSuccessMessage && !activeErrorMessage && (
+            <Alert
+              icon={<IconCheck size={16} />}
+              color="green"
+              title="Success"
+              withCloseButton
+              onClose={() => {
+                setLocalSuccessMsg(null);
+                dispatch(resetSaveManagingCommitteeStatus());
+              }}
+            >
+              {activeSuccessMessage}
+            </Alert>
+          )}
+        </div>
       )}
 
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">

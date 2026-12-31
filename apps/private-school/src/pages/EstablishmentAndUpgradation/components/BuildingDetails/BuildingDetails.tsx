@@ -3,6 +3,7 @@ import {
   useEffect,
   useImperativeHandle,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -23,7 +24,7 @@ import {
 } from '@mantine/core';
 import './BuildingDetails.css';
 import FormSectionTitle from '../../../../common/components/FormSectionTitle/FormSectionTitle';
-import { otherRooms, toSelectOptions, yesNoOptions } from '../../data/options';
+import { otherRooms, yesNoOptions } from '../../data/options';
 import { useAppDispatch, useAppSelector } from '../../../../redux/hooks';
 import {
   DEFAULT_FALLBACK_APP_ID,
@@ -124,6 +125,7 @@ export const BuildingDetails = forwardRef<
   BuildingDetailsProps
 >(function BuildingDetails({ appId, headCode = 'BUILDING_DETAILS' }, ref) {
   const dispatch = useAppDispatch();
+  const alertRef = useRef<HTMLDivElement | null>(null);
 
   const {
     savedAppId,
@@ -133,9 +135,11 @@ export const BuildingDetails = forwardRef<
     loadingSectionDetails,
     saveBuildingDetailsError,
     saveBuildingDetailsSuccess,
-
     form1Heads,
   } = useAppSelector((state) => state.form1);
+
+  const [localSuccessMsg, setLocalSuccessMsg] = useState<string | null>(null);
+  const [localErrorMsg, setLocalErrorMsg] = useState<string | null>(null);
 
   const laboratoryOptions = useMemo(() => {
     if (!Array.isArray(provisionLaboratory)) return [];
@@ -238,6 +242,23 @@ export const BuildingDetails = forwardRef<
   // Validation Errors
   const [errors, setErrors] = useState<Record<string, string>>({});
 
+  // Scroll alert banner into view whenever a message is displayed
+  useEffect(() => {
+    if (
+      localSuccessMsg ||
+      localErrorMsg ||
+      saveBuildingDetailsSuccess ||
+      saveBuildingDetailsError
+    ) {
+      requestAnimationFrame(() => {
+        alertRef.current?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'center',
+        });
+      });
+    }
+  }, [localSuccessMsg, localErrorMsg, saveBuildingDetailsSuccess, saveBuildingDetailsError]);
+
   // Helper to clear specific field error(s) immediately on user input
   const clearFieldErrors = (...keys: string[]) => {
     setErrors((prev) => {
@@ -256,6 +277,8 @@ export const BuildingDetails = forwardRef<
   // Auto-fetch section details if not already fetched by parent
   useEffect(() => {
     dispatch(resetSaveBuildingDetailsStatus());
+    setLocalSuccessMsg(null);
+    setLocalErrorMsg(null);
     if (
       activeAppId > 0 &&
       resolvedHeadCode &&
@@ -719,13 +742,20 @@ export const BuildingDetails = forwardRef<
     setIsLibraryProvision('No');
     setNoOfBooks(0);
     setErrors({});
+    setLocalSuccessMsg(null);
+    setLocalErrorMsg(null);
     dispatch(resetSaveBuildingDetailsStatus());
   };
 
   const submitForm = async (): Promise<boolean> => {
     dispatch(resetSaveBuildingDetailsStatus());
+    setLocalSuccessMsg(null);
+    setLocalErrorMsg(null);
 
     if (!validateForm()) {
+      setLocalErrorMsg(
+        'Please fix the highlighted validation errors before saving.'
+      );
       return false;
     }
 
@@ -778,13 +808,55 @@ export const BuildingDetails = forwardRef<
     };
 
     const resultAction = await dispatch(saveForm1BuildingDetails(payload));
-    return saveForm1BuildingDetails.fulfilled.match(resultAction);
+
+    if (saveForm1BuildingDetails.fulfilled.match(resultAction)) {
+      const responseObj = resultAction.payload as
+        | Record<string, unknown>
+        | undefined;
+
+      if (
+        responseObj &&
+        typeof responseObj === 'object' &&
+        responseObj.status === false
+      ) {
+        setLocalErrorMsg(
+          String(
+            responseObj.message ||
+              responseObj.error ||
+              'Failed to save Building Details.'
+          )
+        );
+        return false;
+      }
+
+      const apiSuccessText = String(
+        responseObj?.message ||
+          responseObj?.response ||
+          saveBuildingDetailsSuccess ||
+          'Building Details saved successfully!'
+      );
+      setLocalSuccessMsg(apiSuccessText);
+
+      // Pause briefly so the user clearly sees the green success message before navigating to the next tab
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      return true;
+    }
+
+    const rejectedMsg =
+      (resultAction.payload as string) ||
+      saveBuildingDetailsError ||
+      'Failed to save Building Details. Please try again.';
+    setLocalErrorMsg(rejectedMsg);
+    return false;
   };
 
   useImperativeHandle(ref, () => ({
     submitForm,
     resetForm,
   }));
+
+  const displayedError = localErrorMsg || saveBuildingDetailsError;
+  const displayedSuccess = localSuccessMsg || saveBuildingDetailsSuccess;
 
   return (
     <Stack gap="lg">
@@ -801,16 +873,38 @@ export const BuildingDetails = forwardRef<
         {loadingSectionDetails && <Loader size="sm" />}
       </Group>
 
-      {saveBuildingDetailsError && (
-        <Alert color="red" title="Error">
-          {saveBuildingDetailsError}
-        </Alert>
-      )}
+      {(displayedError || displayedSuccess) && (
+        <div ref={alertRef}>
+          {displayedError && (
+            <Alert
+              color="red"
+              title="Error"
+              variant="light"
+              withCloseButton
+              onClose={() => {
+                setLocalErrorMsg(null);
+                dispatch(resetSaveBuildingDetailsStatus());
+              }}
+            >
+              {displayedError}
+            </Alert>
+          )}
 
-      {saveBuildingDetailsSuccess && (
-        <Alert color="green" title="Success">
-          {saveBuildingDetailsSuccess}
-        </Alert>
+          {displayedSuccess && (
+            <Alert
+              color="green"
+              title="Success"
+              variant="light"
+              withCloseButton
+              onClose={() => {
+                setLocalSuccessMsg(null);
+                dispatch(resetSaveBuildingDetailsStatus());
+              }}
+            >
+              {displayedSuccess}
+            </Alert>
+          )}
+        </div>
       )}
 
       <Divider />

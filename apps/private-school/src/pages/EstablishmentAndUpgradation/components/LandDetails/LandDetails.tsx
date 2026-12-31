@@ -13,11 +13,13 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
+import { IconAlertCircle, IconCheck } from '@tabler/icons-react';
 import {
   forwardRef,
   useEffect,
   useImperativeHandle,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import FormSectionTitle from '../../../../common/components/FormSectionTitle/FormSectionTitle';
@@ -139,6 +141,7 @@ const INITIAL_VALUES: LandDetailsFormValues = {
 export const LandDetails = forwardRef<LandDetailsRef, LandDetailsProps>(
   ({ appId: propAppId, headCode: propHeadCode }, ref) => {
     const dispatch = useAppDispatch();
+    const alertRef = useRef<HTMLDivElement | null>(null);
     const { districts } = useAppSelector((state) => state.auth);
     const {
       ownerTypes,
@@ -160,6 +163,7 @@ export const LandDetails = forwardRef<LandDetailsRef, LandDetailsProps>(
     const [validationBanner, setValidationBanner] = useState<string | null>(
       null
     );
+    const [localSuccessMsg, setLocalSuccessMsg] = useState<string | null>(null);
 
     const activeAppId =
       propAppId && propAppId > 0
@@ -179,6 +183,28 @@ export const LandDetails = forwardRef<LandDetailsRef, LandDetailsProps>(
       );
       return matched?.headCode || 'LAND_DETAILS';
     }, [propHeadCode, form1Heads]);
+
+    // Scroll alert banner into view whenever success or error appears
+    useEffect(() => {
+      if (
+        validationBanner ||
+        saveLandDetailsError ||
+        localSuccessMsg ||
+        saveLandDetailsSuccess
+      ) {
+        requestAnimationFrame(() => {
+          alertRef.current?.scrollIntoView({
+            behavior: 'smooth',
+            block: 'center',
+          });
+        });
+      }
+    }, [
+      validationBanner,
+      saveLandDetailsError,
+      localSuccessMsg,
+      saveLandDetailsSuccess,
+    ]);
 
     // Fetch Haryana Districts & Master Owner Types on mount
     useEffect(() => {
@@ -235,6 +261,7 @@ export const LandDetails = forwardRef<LandDetailsRef, LandDetailsProps>(
         return copy;
       });
       if (validationBanner) setValidationBanner(null);
+      if (localSuccessMsg) setLocalSuccessMsg(null);
     };
 
     // Auto-fill form when GetForm1SectionDetails succeeds for Land Details tab
@@ -417,7 +444,12 @@ export const LandDetails = forwardRef<LandDetailsRef, LandDetailsProps>(
     // Exposed to parent EstablishmentAndUpgradation via ref
     useImperativeHandle(ref, () => ({
       submitForm: async (): Promise<boolean> => {
+        setValidationBanner(null);
+        setLocalSuccessMsg(null);
+        dispatch(resetSaveLandDetailsStatus());
+
         if (!validateForm()) {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
           return false;
         }
 
@@ -465,18 +497,58 @@ export const LandDetails = forwardRef<LandDetailsRef, LandDetailsProps>(
 
         const resultAction = await dispatch(saveForm1LandDetails(payload));
 
-        return saveForm1LandDetails.fulfilled.match(resultAction);
+        if (saveForm1LandDetails.fulfilled.match(resultAction)) {
+          const responseObj = resultAction.payload as
+            | Record<string, unknown>
+            | undefined;
+
+          if (
+            responseObj &&
+            typeof responseObj === 'object' &&
+            responseObj.status === false
+          ) {
+            setValidationBanner(
+              String(
+                responseObj.message ||
+                  responseObj.error ||
+                  'Failed to save Land Details.'
+              )
+            );
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            return false;
+          }
+
+          const apiSuccessText = String(
+            responseObj?.message ||
+              responseObj?.response ||
+              saveLandDetailsSuccess ||
+              'Land Details saved successfully!'
+          );
+          setLocalSuccessMsg(apiSuccessText);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+
+          // Pause briefly so the user sees the green success message before navigating to the next page
+          await new Promise((resolve) => setTimeout(resolve, 900));
+          return true;
+        }
+
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return false;
       },
       resetForm: () => {
         setValues({ ...INITIAL_VALUES });
         setErrors({});
         setValidationBanner(null);
+        setLocalSuccessMsg(null);
         dispatch(resetSaveLandDetailsStatus());
       },
     }));
 
     const isBusy =
       loadingSectionDetails || loadingByKey.ownerTypes || savingLandDetails;
+
+    const displayedError = validationBanner || saveLandDetailsError;
+    const displayedSuccess = localSuccessMsg || saveLandDetailsSuccess;
 
     return (
       <Box pos="relative">
@@ -492,14 +564,40 @@ export const LandDetails = forwardRef<LandDetailsRef, LandDetailsProps>(
             </Text>
           </Stack>
 
-          {validationBanner && <Alert color="red" title={validationBanner} />}
+          {(displayedError || displayedSuccess) && (
+            <div ref={alertRef}>
+              {displayedError && (
+                <Alert
+                  icon={<IconAlertCircle size={16} />}
+                  color="red"
+                  title="Error"
+                  variant="light"
+                  withCloseButton
+                  onClose={() => {
+                    setValidationBanner(null);
+                    dispatch(resetSaveLandDetailsStatus());
+                  }}
+                >
+                  {displayedError}
+                </Alert>
+              )}
 
-          {saveLandDetailsError && (
-            <Alert color="red" title={saveLandDetailsError} />
-          )}
-
-          {saveLandDetailsSuccess && (
-            <Alert color="green" title={saveLandDetailsSuccess} />
+              {displayedSuccess && !displayedError && (
+                <Alert
+                  icon={<IconCheck size={16} />}
+                  color="green"
+                  title="Success"
+                  variant="light"
+                  withCloseButton
+                  onClose={() => {
+                    setLocalSuccessMsg(null);
+                    dispatch(resetSaveLandDetailsStatus());
+                  }}
+                >
+                  {displayedSuccess}
+                </Alert>
+              )}
+            </div>
           )}
 
           <Divider />

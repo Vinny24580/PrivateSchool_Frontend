@@ -31,7 +31,9 @@ import ManagingCommittee, {
   ManagingCommitteeRef,
 } from './components/ManagingCommittee/ManagingCommittee';
 import StaffDetails from './components/StaffDetails/StaffDetails';
-import StaffStatement from './components/StaffStatement/StaffStatement';
+import StaffStatement, {
+  StaffStatementRef,
+} from './components/StaffStatement/StaffStatement';
 import { steps } from './data/steps';
 
 // Match sidebar step key with form1Heads.sideBarHeads item to extract exact headCode
@@ -81,6 +83,7 @@ export function EstablishmentAndUpgradation() {
   const landDetailsRef = useRef<LandDetailsRef>(null);
   const buildingDetailsRef = useRef<BuildingDetailsRef>(null);
   const classRoomDetailsRef = useRef<ClassRoomDetailsRef>(null);
+  const staffStatementRef = useRef<StaffStatementRef>(null);
   const [canAccessCommitteeMembers, setCanAccessCommitteeMembers] =
     useState<boolean>(false);
 
@@ -91,6 +94,7 @@ export function EstablishmentAndUpgradation() {
     savingLandDetails,
     savingBuildingDetails,
     savingClassRoom,
+    savingStaffStatement,
     savedAppId,
     form1Heads,
     activeSectionHeadCode,
@@ -144,6 +148,15 @@ export function EstablishmentAndUpgradation() {
     return findHeadForStep(sideBarHeads, 'class-rooms', idx !== -1 ? idx : 5);
   }, [form1Heads]);
 
+  const staffStatementHead = useMemo(() => {
+    const sideBarHeads = form1Heads?.sideBarHeads ?? [];
+    const idx = steps.findIndex((s) => s.key === 'staff-statement');
+    return findHeadForStep(
+      sideBarHeads,
+      'staff-statement',
+      idx !== -1 ? idx : 6
+    );
+  }, [form1Heads]);
   const resolvedAppId = useMemo(() => {
     const headAppId = Number(activeHeadItem?.appId ?? 0);
     if (headAppId > 0) return headAppId;
@@ -326,6 +339,13 @@ export function EstablishmentAndUpgradation() {
       }
       return;
     }
+    if (activeStep.key === 'staff-statement' && staffStatementRef.current) {
+      const isSaved = await staffStatementRef.current.submitForm();
+      if (isSaved) {
+        next();
+      }
+      return;
+    }
     if (!hasAppId) {
       return;
     }
@@ -361,6 +381,10 @@ export function EstablishmentAndUpgradation() {
       classRoomDetailsRef.current.resetForm();
       return;
     }
+    if (activeStep.key === 'staff-statement' && staffStatementRef.current) {
+      staffStatementRef.current.resetForm();
+      return;
+    }
     goTo(0);
   };
 
@@ -370,7 +394,8 @@ export function EstablishmentAndUpgradation() {
     savingCommitteeMember ||
     savingLandDetails ||
     savingBuildingDetails ||
-    savingClassRoom;
+    savingClassRoom ||
+    savingStaffStatement;
 
   const stepViews: Record<string, React.ReactNode> = {
     general: <GeneralInformation ref={generalInfoRef} />,
@@ -406,7 +431,13 @@ export function EstablishmentAndUpgradation() {
         headCode={classRoomsHead?.headCode}
       />
     ),
-    'staff-statement': <StaffStatement />,
+    'staff-statement': (
+      <StaffStatement
+        ref={staffStatementRef}
+        appId={resolvedAppId}
+        headCode={staffStatementHead?.headCode}
+      />
+    ),
     'staff-details': <StaffDetails />,
     'fee-structure': <FeeStructure />,
     'fee-details': <FeeDetails />,

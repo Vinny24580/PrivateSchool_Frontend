@@ -3,6 +3,7 @@ import {
   useEffect,
   useImperativeHandle,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -19,7 +20,7 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
-import { IconCalendar, IconAlertCircle } from '@tabler/icons-react';
+import { IconCalendar, IconAlertCircle, IconCheck } from '@tabler/icons-react';
 import { DatePickerInput } from '@mantine/dates';
 import { streamData, toSelectOptions } from '../../data/options';
 import FormSectionTitle from '../../../../common/components/FormSectionTitle/FormSectionTitle';
@@ -142,6 +143,7 @@ const initialFormState: GeneralInfoFormValues = {
 export const GeneralInformation = forwardRef<GeneralInformationRef>(
   function GeneralInformation(_, ref) {
     const dispatch = useAppDispatch();
+    const alertRef = useRef<HTMLDivElement | null>(null);
 
     const {
       applicationTypes,
@@ -166,6 +168,8 @@ export const GeneralInformation = forwardRef<GeneralInformationRef>(
     const [formData, setFormData] =
       useState<GeneralInfoFormValues>(initialFormState);
     const [errors, setErrors] = useState<FormErrors>({});
+    const [successMessage, setSuccessMessage] = useState<string | null>(null);
+    const [localError, setLocalError] = useState<string | null>(null);
 
     const isSrSec = Number(formData.schoolStageId) === 4;
 
@@ -177,6 +181,18 @@ export const GeneralInformation = forwardRef<GeneralInformationRef>(
         dispatch(resetSaveGeneralDetailsStatus());
       };
     }, [dispatch]);
+
+    // Scroll alert into view whenever a success or error banner appears
+    useEffect(() => {
+      if (successMessage || localError || saveGeneralDetailsError) {
+        requestAnimationFrame(() => {
+          alertRef.current?.scrollIntoView({
+            behavior: 'smooth',
+            block: 'center',
+          });
+        });
+      }
+    }, [successMessage, localError, saveGeneralDetailsError]);
 
     // Pre-fill form when GenInfo section details arrive from GetForm1SectionDetails
     useEffect(() => {
@@ -387,8 +403,15 @@ export const GeneralInformation = forwardRef<GeneralInformationRef>(
 
     useImperativeHandle(ref, () => ({
       submitForm: async () => {
+        setSuccessMessage(null);
+        setLocalError(null);
+        dispatch(resetSaveGeneralDetailsStatus());
+
         const isValid = validateForm();
         if (!isValid) {
+          setLocalError(
+            'Please fix the highlighted validation errors before proceeding.'
+          );
           window.scrollTo({ top: 0, behavior: 'smooth' });
           return false;
         }
@@ -428,11 +451,47 @@ export const GeneralInformation = forwardRef<GeneralInformationRef>(
         };
 
         const resultAction = await dispatch(saveForm1GeneralDetails(payload));
-        return saveForm1GeneralDetails.fulfilled.match(resultAction);
+
+        if (saveForm1GeneralDetails.fulfilled.match(resultAction)) {
+          const responseObj = resultAction.payload as
+            | Record<string, unknown>
+            | undefined;
+
+          if (
+            responseObj &&
+            typeof responseObj === 'object' &&
+            responseObj.status === false
+          ) {
+            setLocalError(
+              String(
+                responseObj.message ||
+                  responseObj.error ||
+                  'Failed to save General Information.'
+              )
+            );
+            return false;
+          }
+
+          const apiSuccessText = String(
+            responseObj?.message ||
+              responseObj?.response ||
+              'General Information saved successfully!'
+          );
+          setSuccessMessage(apiSuccessText);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+
+          // Pause briefly so the user sees the green success Alert before moving to the next page
+          await new Promise((resolve) => setTimeout(resolve, 900));
+          return true;
+        }
+
+        return false;
       },
       resetForm: () => {
         setFormData(initialFormState);
         setErrors({});
+        setSuccessMessage(null);
+        setLocalError(null);
         dispatch(resetSaveGeneralDetailsStatus());
       },
     }));
@@ -498,6 +557,8 @@ export const GeneralInformation = forwardRef<GeneralInformationRef>(
         [field]: value,
       }));
 
+      if (localError) setLocalError(null);
+
       if (errors[field]) {
         setErrors((prev) => {
           const updated = { ...prev };
@@ -506,6 +567,8 @@ export const GeneralInformation = forwardRef<GeneralInformationRef>(
         });
       }
     };
+
+    const displayedError = localError || saveGeneralDetailsError;
 
     return (
       <Stack gap="lg">
@@ -518,15 +581,37 @@ export const GeneralInformation = forwardRef<GeneralInformationRef>(
           </Text>
         </Stack>
 
-        {saveGeneralDetailsError && (
-          <Alert
-            icon={<IconAlertCircle size={16} />}
-            title="Error"
-            color="red"
-            variant="light"
-          >
-            {saveGeneralDetailsError}
-          </Alert>
+        {(displayedError || successMessage) && (
+          <div ref={alertRef}>
+            {displayedError && (
+              <Alert
+                icon={<IconAlertCircle size={16} />}
+                title="Error"
+                color="red"
+                variant="light"
+                withCloseButton
+                onClose={() => {
+                  setLocalError(null);
+                  dispatch(resetSaveGeneralDetailsStatus());
+                }}
+              >
+                {displayedError}
+              </Alert>
+            )}
+
+            {successMessage && !displayedError && (
+              <Alert
+                icon={<IconCheck size={16} />}
+                title="Success"
+                color="green"
+                variant="light"
+                withCloseButton
+                onClose={() => setSuccessMessage(null)}
+              >
+                {successMessage}
+              </Alert>
+            )}
+          </div>
         )}
 
         <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">

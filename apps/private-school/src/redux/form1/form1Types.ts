@@ -224,6 +224,18 @@ export interface RemoveClassRoomDetailPayload {
   psClassRoomId: number;
 }
 
+export interface SaveStaffStatementPayload {
+  appId: number;
+  isPayScaleAsAppendixA: boolean;
+  isRuleUnder162: boolean;
+  payHeadOfInsti: number;
+  payLecturer: number;
+  payMaster: number;
+  payTeacher: number;
+  payNonTeach: number;
+}
+
+
 export interface Form1State extends Form1MasterData {
   loadingByKey: Record<Form1MasterKey, boolean>;
   loading: boolean;
@@ -262,6 +274,10 @@ export interface Form1State extends Form1MasterData {
   removingClassRoomId: number | null;
   classRoomActionError: string | null;
   classRoomActionSuccess: string | null;
+
+  // Staff Statement save state
+  savingStaffStatement: boolean;
+  staffStatementError: string | null;
 
   // Separate dedicated store for active tab's /Form1/GetForm1SectionDetails response
   activeSectionHeadCode: string | null;
