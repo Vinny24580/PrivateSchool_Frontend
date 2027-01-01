@@ -155,6 +155,7 @@ export interface SaveLandDetailsPayload {
   isSizraAttached: boolean;
   isEaslyApproachable: boolean;
 }
+
 export interface BuildingOtherRoomPayload {
   roomType: string;
   lentered: boolean;
@@ -235,6 +236,35 @@ export interface SaveStaffStatementPayload {
   payNonTeach: number;
 }
 
+export interface StaffDetailItem {
+  psStaffStatementId: number;
+  appId: number;
+  staffName: string;
+  dateOfBirth: string;
+  gender: number;
+  qualification: string;
+  designation: string;
+  subject: string;
+  salary: number;
+  staffType: number;
+}
+
+export interface SaveStaffDetailPayload {
+  appId: number;
+  staffName: string;
+  dateOfBirth: string;
+  gender: number;
+  qualification: string;
+  designation: string;
+  subject: string;
+  salary: number;
+  staffType: number;
+}
+
+export interface RemoveStaffDetailPayload {
+  appId: number;
+  psStaffStatementId: number;
+}
 
 export interface Form1State extends Form1MasterData {
   loadingByKey: Record<Form1MasterKey, boolean>;
@@ -254,7 +284,6 @@ export interface Form1State extends Form1MasterData {
   saveLandDetailsError: string | null;
   saveLandDetailsSuccess: string | null;
 
-  // Managing Committee Members state
   committeeMembers: ManagingCommitteeMemberItem[];
   loadingCommitteeMembers: boolean;
   committeeMembersError: string | null;
@@ -263,23 +292,25 @@ export interface Form1State extends Form1MasterData {
   committeeMemberActionError: string | null;
   committeeMemberActionSuccess: string | null;
 
-  // Building details save state
   savingBuildingDetails: boolean;
   saveBuildingDetailsError: string | null;
   saveBuildingDetailsSuccess: string | null;
 
-  // class room details save state
   classRooms: ClassRoomItem[];
   savingClassRoom: boolean;
   removingClassRoomId: number | null;
   classRoomActionError: string | null;
   classRoomActionSuccess: string | null;
 
-  // Staff Statement save state
   savingStaffStatement: boolean;
   staffStatementError: string | null;
 
-  // Separate dedicated store for active tab's /Form1/GetForm1SectionDetails response
+  staffDetails: StaffDetailItem[];
+  savingStaffDetail: boolean;
+  removingStaffDetailId: number | null;
+  staffDetailActionError: string | null;
+  staffDetailActionSuccess: string | null;
+
   activeSectionHeadCode: string | null;
   activeSectionDetails: unknown | null;
   loadingSectionDetails: boolean;

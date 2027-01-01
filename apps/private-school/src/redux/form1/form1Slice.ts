@@ -25,6 +25,9 @@ import {
   SaveClassRoomDetailsPayload,
   RemoveClassRoomDetailPayload,
   SaveStaffStatementPayload,
+  StaffDetailItem,
+  SaveStaffDetailPayload,
+  RemoveStaffDetailPayload,
 } from './form1Types';
 import { apiInstance } from '../api';
 
@@ -44,6 +47,66 @@ const MASTER_ENDPOINTS: Record<Form1MasterKey, string> = {
   ownerTypes: '/Form1/GetOwnerType',
   provisionLaboratory: '/Form1/GetProvisionLaboratory',
   form1Heads: '/Form1/GetForm1Heads',
+};
+
+const ALL_MASTER_KEYS = Object.keys(MASTER_ENDPOINTS) as Form1MasterKey[];
+
+const extractErrorMessage = (error: unknown, fallback: string): string => {
+  const err = error as {
+    response?: {
+      data?: {
+        message?: string;
+        title?: string;
+        errors?: Record<string, string[]>;
+        response?: {
+          msg?: string;
+          message?: string;
+        };
+      };
+    };
+    message?: string;
+  };
+
+  const data = err?.response?.data;
+
+  if (data?.errors && typeof data.errors === 'object') {
+    const validationMessages = Object.values(data.errors)
+      .flat()
+      .filter(Boolean);
+    if (validationMessages.length > 0) {
+      return validationMessages.join(' ');
+    }
+  }
+
+  return (
+    data?.response?.msg ||
+    data?.response?.message ||
+    data?.message ||
+    data?.title ||
+    err?.message ||
+    fallback
+  );
+};
+
+// Case-insensitive helper for normalizing PascalCase & camelCase API fields
+const pickField = (
+  obj: Record<string, unknown>,
+  ...keys: string[]
+): unknown => {
+  for (const k of keys) {
+    if (k in obj && obj[k] !== undefined && obj[k] !== null) {
+      return obj[k];
+    }
+  }
+  const lowerMap = new Map<string, unknown>();
+  Object.entries(obj).forEach(([k, v]) => lowerMap.set(k.toLowerCase(), v));
+  for (const k of keys) {
+    const val = lowerMap.get(k.toLowerCase());
+    if (val !== undefined && val !== null) {
+      return val;
+    }
+  }
+  return undefined;
 };
 
 const normalizeClassRoomItem = (
@@ -121,67 +184,79 @@ const normalizeClassRoomItem = (
     totalNoOfStudents: Number(totalStudentsVal ?? 0),
   };
 };
-const ALL_MASTER_KEYS = Object.keys(MASTER_ENDPOINTS) as Form1MasterKey[];
 
-const extractErrorMessage = (error: unknown, fallback: string): string => {
-  const err = error as {
-    response?: {
-      data?: {
-        message?: string;
-        title?: string;
-        errors?: Record<string, string[]>;
-        response?: {
-          msg?: string;
-          message?: string;
-        };
-      };
-    };
-    message?: string;
-  };
+const normalizeStaffDetailItem = (
+  raw: unknown,
+  fallbackAppId: number
+): StaffDetailItem | null => {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
 
-  const data = err?.response?.data;
-
-  if (data?.errors && typeof data.errors === 'object') {
-    const validationMessages = Object.values(data.errors)
-      .flat()
-      .filter(Boolean);
-    if (validationMessages.length > 0) {
-      return validationMessages.join(' ');
-    }
-  }
-
-  return (
-    data?.response?.msg ||
-    data?.response?.message ||
-    data?.message ||
-    data?.title ||
-    err?.message ||
-    fallback
+  const idVal = pickField(
+    obj,
+    'psStaffStatementId',
+    'PsStaffStatementId',
+    'PSStaffStatementId',
+    'staffStatementId',
+    'StaffStatementId',
+    'id',
+    'Id'
   );
-};
+  const appIdVal = pickField(obj, 'appId', 'AppId');
+  const nameVal = pickField(obj, 'staffName', 'StaffName', 'name', 'Name');
+  const dobVal = pickField(obj, 'dateOfBirth', 'DateOfBirth', 'dob', 'DOB');
+  const genderVal = pickField(obj, 'gender', 'Gender');
+  const qualVal = pickField(obj, 'qualification', 'Qualification');
+  const desigVal = pickField(obj, 'designation', 'Designation');
+  const subjectVal = pickField(obj, 'subject', 'Subject');
+  const salaryVal = pickField(obj, 'salary', 'Salary');
+  const typeVal = pickField(obj, 'Type', 'type');
+  const staffTypeVal = pickField(obj, 'staffType', 'StaffType');
 
-// Case-insensitive helper for normalizing PascalCase & camelCase API fields
-const pickField = (
-  obj: Record<string, unknown>,
-  ...keys: string[]
-): unknown => {
-  for (const k of keys) {
-    if (k in obj && obj[k] !== undefined && obj[k] !== null) {
-      return obj[k];
+  let parsedGender = Number(genderVal ?? 0);
+  if (Number.isNaN(parsedGender)) {
+    const gStr = String(genderVal ?? '')
+      .trim()
+      .toLowerCase();
+    if (gStr === 'male') parsedGender = 1;
+    else if (gStr === 'female') parsedGender = 2;
+    else if (gStr === 'other' || gStr === 'transgender') parsedGender = 3;
+    else parsedGender = 0;
+  }
+
+  let parsedStaffType = Number(typeVal ?? 0);
+  if (Number.isNaN(parsedStaffType) || parsedStaffType <= 0) {
+    const numericSt = Number(staffTypeVal ?? 0);
+    if (!Number.isNaN(numericSt) && numericSt > 0) {
+      parsedStaffType = numericSt;
+    } else if (
+      typeof staffTypeVal === 'string' &&
+      staffTypeVal.trim().toLowerCase().includes('proposed')
+    ) {
+      parsedStaffType = 2;
+    } else {
+      parsedStaffType = 1;
     }
   }
-  const lowerMap = new Map<string, unknown>();
-  Object.entries(obj).forEach(([k, v]) => lowerMap.set(k.toLowerCase(), v));
-  for (const k of keys) {
-    const val = lowerMap.get(k.toLowerCase());
-    if (val !== undefined && val !== null) {
-      return val;
-    }
-  }
-  return undefined;
+
+  return {
+    psStaffStatementId: Number(idVal ?? 0),
+    appId: Number(appIdVal ?? fallbackAppId),
+    staffName: nameVal !== undefined && nameVal !== null ? String(nameVal) : '',
+    dateOfBirth: dobVal !== undefined && dobVal !== null ? String(dobVal) : '',
+    gender: parsedGender,
+    qualification:
+      qualVal !== undefined && qualVal !== null ? String(qualVal) : '',
+    designation:
+      desigVal !== undefined && desigVal !== null ? String(desigVal) : '',
+    subject:
+      subjectVal !== undefined && subjectVal !== null ? String(subjectVal) : '',
+    salary: Number(salaryVal ?? 0),
+    staffType: parsedStaffType,
+  };
 };
 
-// Extracts appId reliably from any API response shape (number, string, object, array, nested)
+// Extracts appId reliably from any API response shape
 const extractAppIdFromResponse = (raw: unknown): number => {
   if (!raw) return 0;
 
@@ -344,7 +419,6 @@ export const fetchForm1Master = createAsyncThunk<
               setSingleMasterData({ key: 'form1Heads', data: formattedHeads })
             );
 
-            // Sync savedAppId from form1Heads sideBarHeads; do NOT overwrite existing valid ID with fallback
             const headWithAppId = sideBarHeads.find((h) => {
               const rawHeadAppId = pickField(
                 h as unknown as Record<string, unknown>,
@@ -535,7 +609,6 @@ export const saveForm1ManagingCommittee = createAsyncThunk<
   }
 );
 
-// POST /Form1/SaveLandDetails
 export const saveForm1LandDetails = createAsyncThunk<
   { message: string },
   SaveLandDetailsPayload,
@@ -582,7 +655,6 @@ export const saveForm1LandDetails = createAsyncThunk<
   }
 );
 
-// GET /Form1/GetManagingCommitteeMembers?AppId=26464
 export const fetchManagingCommitteeMembers = createAsyncThunk<
   ManagingCommitteeMemberItem[],
   number | void,
@@ -638,7 +710,6 @@ export const fetchManagingCommitteeMembers = createAsyncThunk<
   }
 );
 
-// POST /Form1/SaveManagingCommitteeMember
 export const saveManagingCommitteeMember = createAsyncThunk<
   { message: string },
   SaveManagingCommitteeMemberPayload,
@@ -687,7 +758,6 @@ export const saveManagingCommitteeMember = createAsyncThunk<
   }
 );
 
-// POST /Form1/RemoveManagingCommitteeMember
 export const removeManagingCommitteeMember = createAsyncThunk<
   { message: string; psMgmtCommListId: number },
   RemoveManagingCommitteeMemberPayload,
@@ -916,14 +986,133 @@ export const saveForm1StaffStatement = createAsyncThunk<
       payload
     );
     return response.data;
-  } catch (error: any) {
-    const message =
-      error?.response?.data?.message ||
-      error?.message ||
-      'Failed to save staff statement.';
-    return rejectWithValue(message);
+  } catch (error: unknown) {
+    return rejectWithValue(
+      extractErrorMessage(error, 'Failed to save staff statement.')
+    );
   }
 });
+
+// POST /Form1/SaveStaffDetails
+export const saveForm1StaffDetails = createAsyncThunk<
+  { message: string },
+  { payload: SaveStaffDetailPayload; headCode?: string },
+  {
+    state: { form1: Form1State };
+    dispatch: ThunkDispatch<{ form1: Form1State }, unknown, UnknownAction>;
+    rejectValue: string;
+  }
+>(
+  'form1/saveStaffDetails',
+  async ({ payload, headCode }, { getState, dispatch, rejectWithValue }) => {
+    const resolvedId = resolveActiveAppId(
+      payload.appId,
+      getState().form1.savedAppId
+    );
+    const finalPayload: SaveStaffDetailPayload = {
+      ...payload,
+      appId: resolvedId,
+    };
+
+    try {
+      const response = await apiInstance.post<GenericApiResponse<unknown>>(
+        '/Form1/SaveStaffDetails',
+        finalPayload
+      );
+
+      if (response.data?.status === false) {
+        return rejectWithValue(
+          response.data?.message || 'Failed to save staff details'
+        );
+      }
+
+      const extractedId = extractAppIdFromResponse(response.data?.response);
+      const activeId = extractedId > 0 ? extractedId : resolvedId;
+      if (extractedId > 0) {
+        dispatch(setSavedAppId(extractedId));
+      }
+
+      const targetHeadCode =
+        headCode || getState().form1.activeSectionHeadCode || 'STAFF_DETAILS';
+      if (targetHeadCode) {
+        await dispatch(
+          fetchForm1SectionDetails({
+            appId: activeId,
+            headCode: targetHeadCode,
+          })
+        );
+      }
+
+      dispatch(fetchForm1Master({ keys: 'form1Heads', forceRefresh: true }));
+
+      return {
+        message: response.data?.message || 'Staff details added successfully.',
+      };
+    } catch (err) {
+      return rejectWithValue(
+        extractErrorMessage(err, 'Failed to save staff details')
+      );
+    }
+  }
+);
+
+// POST /Form1/RemoveStaffDetail
+export const removeForm1StaffDetail = createAsyncThunk<
+  { message: string; psStaffStatementId: number },
+  { payload: RemoveStaffDetailPayload; headCode?: string },
+  {
+    state: { form1: Form1State };
+    dispatch: ThunkDispatch<{ form1: Form1State }, unknown, UnknownAction>;
+    rejectValue: string;
+  }
+>(
+  'form1/removeStaffDetail',
+  async ({ payload, headCode }, { getState, dispatch, rejectWithValue }) => {
+    const resolvedId = resolveActiveAppId(
+      payload.appId,
+      getState().form1.savedAppId
+    );
+    const finalPayload: RemoveStaffDetailPayload = {
+      appId: resolvedId,
+      psStaffStatementId: payload.psStaffStatementId,
+    };
+
+    try {
+      const response = await apiInstance.post<GenericApiResponse<unknown>>(
+        '/Form1/RemoveStaffDetail',
+        finalPayload
+      );
+
+      if (response.data?.status === false) {
+        return rejectWithValue(
+          response.data?.message || 'Failed to remove staff detail'
+        );
+      }
+
+      const targetHeadCode =
+        headCode || getState().form1.activeSectionHeadCode || 'STAFF_DETAILS';
+      if (targetHeadCode) {
+        await dispatch(
+          fetchForm1SectionDetails({
+            appId: resolvedId,
+            headCode: targetHeadCode,
+          })
+        );
+      }
+
+      dispatch(fetchForm1Master({ keys: 'form1Heads', forceRefresh: true }));
+
+      return {
+        message: response.data?.message || 'Staff detail removed successfully.',
+        psStaffStatementId: payload.psStaffStatementId,
+      };
+    } catch (err) {
+      return rejectWithValue(
+        extractErrorMessage(err, 'Failed to remove staff detail')
+      );
+    }
+  }
+);
 
 const initialLoadingByKey: Record<Form1MasterKey, boolean> = {
   applicationTypes: false,
@@ -994,6 +1183,12 @@ const initialState: Form1State = {
   savingStaffStatement: false,
   staffStatementError: null,
 
+  staffDetails: [],
+  savingStaffDetail: false,
+  removingStaffDetailId: null,
+  staffDetailActionError: null,
+  staffDetailActionSuccess: null,
+
   activeSectionHeadCode: null,
   activeSectionDetails: null,
   loadingSectionDetails: false,
@@ -1061,12 +1256,14 @@ const form1Slice = createSlice({
       state.classRoomActionError = null;
       state.classRoomActionSuccess = null;
     },
-    // Call this on logout / fresh login so savedAppId resets cleanly to DEFAULT_FALLBACK_APP_ID (26464)
+    resetStaffDetailActionStatus: (state) => {
+      state.staffDetailActionError = null;
+      state.staffDetailActionSuccess = null;
+    },
     resetForm1State: () => initialState,
   },
   extraReducers: (builder) => {
     builder
-      // Fetch Master Data
       .addCase(fetchForm1Master.pending, (state) => {
         state.loading = true;
         state.error = null;
@@ -1079,7 +1276,6 @@ const form1Slice = createSlice({
         state.error = action.payload || 'Failed to load Form 1 master data';
       })
 
-      // Fetch Active Tab Section Details
       .addCase(fetchForm1SectionDetails.pending, (state, action) => {
         state.loadingSectionDetails = true;
         state.sectionDetailsError = null;
@@ -1095,10 +1291,12 @@ const form1Slice = createSlice({
           state.savedAppId = action.payload.extractedAppId;
         }
 
-        // Parse ClassRoomList when section details arrive
         const rawSec = action.payload.data;
-        let rawRoomList: unknown[] = [];
+        const fallbackId = state.savedAppId || DEFAULT_FALLBACK_APP_ID;
+        const headLower = action.payload.headCode.toLowerCase();
 
+        // Parse ClassRoomList when section details arrive
+        let rawRoomList: unknown[] = [];
         if (Array.isArray(rawSec)) {
           rawRoomList = rawSec;
         } else if (rawSec && typeof rawSec === 'object') {
@@ -1125,14 +1323,74 @@ const form1Slice = createSlice({
           }
         }
 
-        if (
-          rawRoomList.length > 0 ||
-          action.payload.headCode.toLowerCase().includes('class')
-        ) {
-          const fallbackId = state.savedAppId || DEFAULT_FALLBACK_APP_ID;
+        if (rawRoomList.length > 0 || headLower.includes('class')) {
           state.classRooms = rawRoomList
             .map((r) => normalizeClassRoomItem(r, fallbackId))
             .filter((r): r is ClassRoomItem => r !== null);
+        }
+
+        // Parse StaffDetails list when Staff Details section arrives
+        let rawStaffList: unknown[] = [];
+        if (Array.isArray(rawSec)) {
+          rawStaffList = rawSec;
+        } else if (rawSec && typeof rawSec === 'object') {
+          const obj = rawSec as Record<string, unknown>;
+          const staffCandidate =
+            obj.StaffDetailsList ??
+            obj.staffDetailsList ??
+            obj.StaffStatementList ??
+            obj.staffStatementList ??
+            obj.StaffList ??
+            obj.staffList ??
+            obj.staffDetails ??
+            obj.StaffDetails ??
+            obj.list ??
+            obj.data;
+
+          if (
+            typeof staffCandidate === 'string' &&
+            staffCandidate.trim().length > 0
+          ) {
+            try {
+              const parsed = JSON.parse(staffCandidate);
+              if (Array.isArray(parsed)) {
+                rawStaffList = parsed;
+              }
+            } catch {
+              rawStaffList = [];
+            }
+          } else if (Array.isArray(staffCandidate)) {
+            rawStaffList = staffCandidate;
+          } else {
+            const actualRaw =
+              obj.actualStaff ?? obj.ActualStaff ?? obj.actualStaffList;
+            const proposedRaw =
+              obj.proposedStaff ?? obj.ProposedStaff ?? obj.proposedStaffList;
+            const combined: unknown[] = [];
+            if (Array.isArray(actualRaw)) {
+              actualRaw.forEach((item) => {
+                if (item && typeof item === 'object') {
+                  combined.push({ staffType: 1, ...(item as object) });
+                }
+              });
+            }
+            if (Array.isArray(proposedRaw)) {
+              proposedRaw.forEach((item) => {
+                if (item && typeof item === 'object') {
+                  combined.push({ staffType: 2, ...(item as object) });
+                }
+              });
+            }
+            if (combined.length > 0) {
+              rawStaffList = combined;
+            }
+          }
+        }
+
+        if (headLower.includes('staff') && !headLower.includes('statement')) {
+          state.staffDetails = rawStaffList
+            .map((s) => normalizeStaffDetailItem(s, fallbackId))
+            .filter((s): s is StaffDetailItem => s !== null);
         }
       })
       .addCase(fetchForm1SectionDetails.rejected, (state, action) => {
@@ -1141,7 +1399,6 @@ const form1Slice = createSlice({
           action.payload || 'Failed to load section details';
       })
 
-      // Save General Details
       .addCase(saveForm1GeneralDetails.pending, (state) => {
         state.savingGeneralDetails = true;
         state.saveGeneralDetailsError = null;
@@ -1160,7 +1417,6 @@ const form1Slice = createSlice({
           action.payload || 'Failed to save General Details';
       })
 
-      // Save Managing Committee
       .addCase(saveForm1ManagingCommittee.pending, (state) => {
         state.savingManagingCommittee = true;
         state.saveManagingCommitteeError = null;
@@ -1176,7 +1432,6 @@ const form1Slice = createSlice({
           action.payload || 'Failed to save Managing Committee details';
       })
 
-      // Save Land Details
       .addCase(saveForm1LandDetails.pending, (state) => {
         state.savingLandDetails = true;
         state.saveLandDetailsError = null;
@@ -1192,7 +1447,6 @@ const form1Slice = createSlice({
           action.payload || 'Failed to save Land Details';
       })
 
-      // Fetch Managing Committee Members
       .addCase(fetchManagingCommitteeMembers.pending, (state) => {
         state.loadingCommitteeMembers = true;
         state.committeeMembersError = null;
@@ -1207,7 +1461,6 @@ const form1Slice = createSlice({
           action.payload || 'Failed to load committee members';
       })
 
-      // Save Managing Committee Member
       .addCase(saveManagingCommitteeMember.pending, (state) => {
         state.savingCommitteeMember = true;
         state.committeeMemberActionError = null;
@@ -1223,7 +1476,6 @@ const form1Slice = createSlice({
           action.payload || 'Failed to add committee member';
       })
 
-      // Remove Managing Committee Member
       .addCase(removeManagingCommitteeMember.pending, (state, action) => {
         state.removingCommitteeMemberId = action.meta.arg.psMgmtCommListId;
         state.committeeMemberActionError = null;
@@ -1242,7 +1494,6 @@ const form1Slice = createSlice({
           action.payload || 'Failed to remove committee member';
       })
 
-      // Save Building Details
       .addCase(saveForm1BuildingDetails.pending, (state) => {
         state.savingBuildingDetails = true;
         state.saveBuildingDetailsError = null;
@@ -1258,7 +1509,6 @@ const form1Slice = createSlice({
           action.payload || 'Failed to save Building Details';
       })
 
-      // Save Classroom Details
       .addCase(saveForm1ClassRoomDetails.pending, (state) => {
         state.savingClassRoom = true;
         state.classRoomActionError = null;
@@ -1274,7 +1524,6 @@ const form1Slice = createSlice({
           action.payload || 'Failed to add classroom details';
       })
 
-      // Remove Classroom Details
       .addCase(removeForm1ClassRoomDetails.pending, (state, action) => {
         state.removingClassRoomId = action.meta.arg.payload.psClassRoomId;
         state.classRoomActionError = null;
@@ -1293,7 +1542,6 @@ const form1Slice = createSlice({
           action.payload || 'Failed to remove classroom details';
       })
 
-      // Save Staff statement Details
       .addCase(saveForm1StaffStatement.pending, (state) => {
         state.savingStaffStatement = true;
         state.staffStatementError = null;
@@ -1305,6 +1553,43 @@ const form1Slice = createSlice({
         state.savingStaffStatement = false;
         state.staffStatementError =
           action.payload ?? 'Failed to save staff statement.';
+      })
+
+      // Save Staff Details
+      .addCase(saveForm1StaffDetails.pending, (state) => {
+        state.savingStaffDetail = true;
+        state.staffDetailActionError = null;
+        state.staffDetailActionSuccess = null;
+      })
+      .addCase(saveForm1StaffDetails.fulfilled, (state, action) => {
+        state.savingStaffDetail = false;
+        state.staffDetailActionSuccess = action.payload.message;
+      })
+      .addCase(saveForm1StaffDetails.rejected, (state, action) => {
+        state.savingStaffDetail = false;
+        state.staffDetailActionError =
+          action.payload || 'Failed to save staff details';
+      })
+
+      // Remove Staff Detail
+      .addCase(removeForm1StaffDetail.pending, (state, action) => {
+        state.removingStaffDetailId =
+          action.meta.arg.payload.psStaffStatementId;
+        state.staffDetailActionError = null;
+        state.staffDetailActionSuccess = null;
+      })
+      .addCase(removeForm1StaffDetail.fulfilled, (state, action) => {
+        state.removingStaffDetailId = null;
+        state.staffDetailActionSuccess = action.payload.message;
+        state.staffDetails = state.staffDetails.filter(
+          (item) =>
+            item.psStaffStatementId !== action.payload.psStaffStatementId
+        );
+      })
+      .addCase(removeForm1StaffDetail.rejected, (state, action) => {
+        state.removingStaffDetailId = null;
+        state.staffDetailActionError =
+          action.payload || 'Failed to remove staff detail';
       });
   },
 });
@@ -1321,6 +1606,7 @@ export const {
   resetCommitteeMemberStatus,
   resetSaveBuildingDetailsStatus,
   resetClassRoomActionStatus,
+  resetStaffDetailActionStatus,
   resetForm1State,
 } = form1Slice.actions;
 

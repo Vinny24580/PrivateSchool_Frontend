@@ -36,7 +36,15 @@ export const otherRooms: string[] = [
 ];
 
 // Form-I > Staff Details
-export const genderOptions: string[] = ['Male', 'Female', 'Other'];
+export const GenderData: genderOptions[] = [
+  { id: 1, name: 'Male' },
+  { id: 2, name: 'Female' },
+];
+
+export interface genderOptions {
+  id: number | string;
+  name: string;
+}
 
 /* Form-I > Enclosures */
 export const enclosureList: string[] = [

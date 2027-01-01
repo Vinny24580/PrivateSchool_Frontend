@@ -30,13 +30,14 @@ import LandDetails, {
 import ManagingCommittee, {
   ManagingCommitteeRef,
 } from './components/ManagingCommittee/ManagingCommittee';
-import StaffDetails from './components/StaffDetails/StaffDetails';
+import StaffDetails, {
+  StaffDetailsRef,
+} from './components/StaffDetails/StaffDetails';
 import StaffStatement, {
   StaffStatementRef,
 } from './components/StaffStatement/StaffStatement';
 import { steps } from './data/steps';
 
-// Match sidebar step key with form1Heads.sideBarHeads item to extract exact headCode
 const STEP_HEAD_KEYWORDS: Record<string, string[]> = {
   general: ['general', 'gen'],
   'managing-committee': ['managing committee', 'managing', 'manag', 'mc'],
@@ -84,6 +85,7 @@ export function EstablishmentAndUpgradation() {
   const buildingDetailsRef = useRef<BuildingDetailsRef>(null);
   const classRoomDetailsRef = useRef<ClassRoomDetailsRef>(null);
   const staffStatementRef = useRef<StaffStatementRef>(null);
+  const staffDetailsRef = useRef<StaffDetailsRef>(null);
   const [canAccessCommitteeMembers, setCanAccessCommitteeMembers] =
     useState<boolean>(false);
 
@@ -95,32 +97,29 @@ export function EstablishmentAndUpgradation() {
     savingBuildingDetails,
     savingClassRoom,
     savingStaffStatement,
+    savingStaffDetail,
     savedAppId,
     form1Heads,
     activeSectionHeadCode,
     activeSectionDetails,
   } = useAppSelector((state) => state.form1);
 
-  // Load form1Heads on mount if not already loaded
   useEffect(() => {
     if (!form1Heads) {
       dispatch(fetchForm1Master('form1Heads'));
     }
   }, [dispatch, form1Heads]);
 
-  // Active tab ka head object form1Heads.sideBarHeads se dynamically match karein
   const activeHeadItem = useMemo(() => {
     const sideBarHeads = form1Heads?.sideBarHeads ?? [];
     return findHeadForStep(sideBarHeads, activeStep.key, activeIndex);
   }, [form1Heads, activeStep.key, activeIndex]);
 
-  // Managing Committee tab ka specific head object
   const managingCommitteeHead = useMemo(() => {
     const sideBarHeads = form1Heads?.sideBarHeads ?? [];
     return findHeadForStep(sideBarHeads, 'managing-committee', 1);
   }, [form1Heads]);
 
-  // Land Details tab ka specific head object
   const landDetailsHead = useMemo(() => {
     const sideBarHeads = form1Heads?.sideBarHeads ?? [];
     const landIdx = steps.findIndex((s) => s.key === 'land-details');
@@ -131,7 +130,6 @@ export function EstablishmentAndUpgradation() {
     );
   }, [form1Heads]);
 
-  // Building Details tab ka specific head object
   const buildingDetailsHead = useMemo(() => {
     const sideBarHeads = form1Heads?.sideBarHeads ?? [];
     const buildingIdx = steps.findIndex((s) => s.key === 'building-details');
@@ -157,6 +155,13 @@ export function EstablishmentAndUpgradation() {
       idx !== -1 ? idx : 6
     );
   }, [form1Heads]);
+
+  const staffDetailsHead = useMemo(() => {
+    const sideBarHeads = form1Heads?.sideBarHeads ?? [];
+    const idx = steps.findIndex((s) => s.key === 'staff-details');
+    return findHeadForStep(sideBarHeads, 'staff-details', idx !== -1 ? idx : 7);
+  }, [form1Heads]);
+
   const resolvedAppId = useMemo(() => {
     const headAppId = Number(activeHeadItem?.appId ?? 0);
     if (headAppId > 0) return headAppId;
@@ -175,7 +180,6 @@ export function EstablishmentAndUpgradation() {
   const currentHeadCode = activeHeadItem?.headCode ?? '';
   const mcHeadCode = managingCommitteeHead?.headCode || 'MANAGING_COMMITTEE';
 
-  // Fetch Managing Committee section details initially so we know if Committee Members tab should be locked/unlocked
   useEffect(() => {
     if (resolvedAppId > 0 && mcHeadCode) {
       dispatch(
@@ -187,7 +191,6 @@ export function EstablishmentAndUpgradation() {
     }
   }, [dispatch, resolvedAppId, mcHeadCode]);
 
-  // Whenever active tab changes, fetch its section details
   useEffect(() => {
     if (resolvedAppId > 0 && currentHeadCode) {
       dispatch(
@@ -199,7 +202,6 @@ export function EstablishmentAndUpgradation() {
     }
   }, [dispatch, resolvedAppId, currentHeadCode]);
 
-  // Check isCompoMgmtComm === true && noOfMember > 0 from Managing Committee section details API
   useEffect(() => {
     if (activeSectionHeadCode !== mcHeadCode || !activeSectionDetails) return;
 
@@ -228,7 +230,6 @@ export function EstablishmentAndUpgradation() {
     setCanAccessCommitteeMembers(isAllowed);
   }, [activeSectionDetails, activeSectionHeadCode, mcHeadCode]);
 
-  // If user is currently on committee-members and eligibility turns false, redirect safely
   useEffect(() => {
     if (activeStep.key === 'committee-members' && !canAccessCommitteeMembers) {
       const mcIndex = steps.findIndex((s) => s.key === 'managing-committee');
@@ -332,6 +333,7 @@ export function EstablishmentAndUpgradation() {
       }
       return;
     }
+
     if (activeStep.key === 'class-rooms' && classRoomDetailsRef.current) {
       const isSaved = await classRoomDetailsRef.current.submitForm();
       if (isSaved) {
@@ -339,6 +341,7 @@ export function EstablishmentAndUpgradation() {
       }
       return;
     }
+
     if (activeStep.key === 'staff-statement' && staffStatementRef.current) {
       const isSaved = await staffStatementRef.current.submitForm();
       if (isSaved) {
@@ -346,6 +349,15 @@ export function EstablishmentAndUpgradation() {
       }
       return;
     }
+
+    if (activeStep.key === 'staff-details' && staffDetailsRef.current) {
+      const isValid = await staffDetailsRef.current.submitForm();
+      if (isValid) {
+        next();
+      }
+      return;
+    }
+
     if (!hasAppId) {
       return;
     }
@@ -385,6 +397,10 @@ export function EstablishmentAndUpgradation() {
       staffStatementRef.current.resetForm();
       return;
     }
+    if (activeStep.key === 'staff-details' && staffDetailsRef.current) {
+      staffDetailsRef.current.resetForm();
+      return;
+    }
     goTo(0);
   };
 
@@ -395,7 +411,8 @@ export function EstablishmentAndUpgradation() {
     savingLandDetails ||
     savingBuildingDetails ||
     savingClassRoom ||
-    savingStaffStatement;
+    savingStaffStatement ||
+    savingStaffDetail;
 
   const stepViews: Record<string, React.ReactNode> = {
     general: <GeneralInformation ref={generalInfoRef} />,
@@ -438,7 +455,13 @@ export function EstablishmentAndUpgradation() {
         headCode={staffStatementHead?.headCode}
       />
     ),
-    'staff-details': <StaffDetails />,
+    'staff-details': (
+      <StaffDetails
+        ref={staffDetailsRef}
+        appId={resolvedAppId}
+        headCode={staffDetailsHead?.headCode}
+      />
+    ),
     'fee-structure': <FeeStructure />,
     'fee-details': <FeeDetails />,
     enclosures: <Enclosures />,
