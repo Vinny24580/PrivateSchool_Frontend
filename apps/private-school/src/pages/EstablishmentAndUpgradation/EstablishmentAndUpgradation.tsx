@@ -40,7 +40,6 @@ import StaffStatement, {
 } from './components/StaffStatement/StaffStatement';
 import { steps } from './data/steps';
 
-// Exact headCode mapping from GetForm1Heads -> sideBarHeads
 const STEP_EXACT_HEAD_CODES: Record<string, string> = {
   general: 'GenInfo',
   'managing-committee': 'MgmCom',
@@ -150,11 +149,6 @@ export function EstablishmentAndUpgradation() {
   const managingCommitteeHead = useMemo(() => {
     const sideBarHeads = form1Heads?.sideBarHeads ?? [];
     return findHeadForStep(sideBarHeads, 'managing-committee', 1);
-  }, [form1Heads]);
-
-  const CommitteeMembersHead = useMemo(() => {
-    const sideBarHeads = form1Heads?.sideBarHeads ?? [];
-    return findHeadForStep(sideBarHeads, 'committee-members', 2);
   }, [form1Heads]);
 
   const landDetailsHead = useMemo(() => {

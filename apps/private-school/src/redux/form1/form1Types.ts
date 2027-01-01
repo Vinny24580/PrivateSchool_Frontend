@@ -48,6 +48,7 @@ export type Form1MasterKey = keyof Form1MasterData;
 export interface FetchForm1MasterParams {
   keys?: Form1MasterKey | Form1MasterKey[];
   forceRefresh?: boolean;
+  appId?: number;
 }
 
 export interface FetchSectionDetailsParams {

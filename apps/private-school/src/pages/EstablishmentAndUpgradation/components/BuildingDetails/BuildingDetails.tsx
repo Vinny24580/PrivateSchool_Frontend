@@ -171,10 +171,8 @@ export const BuildingDetails = forwardRef<
 
   const resolvedHeadCode =
     headCode ||
-    form1Heads?.sideBarHeads?.find(
-      (h) =>
-        h.headCode?.toLowerCase().includes('building') ||
-        h.headTitle?.toLowerCase().includes('building')
+    form1Heads?.sideBarHeads?.find((h) =>
+      h.headCode?.toLowerCase().includes('Build')
     )?.headCode ||
     'BUILDING_DETAILS';
 

@@ -29,9 +29,9 @@ import {
   SaveStaffDetailPayload,
   RemoveStaffDetailPayload,
   SaveFeeStructurePayload,
-  FeeDetailItem,
   SaveFeeDetailPayload,
   RemoveFeeDetailPayload,
+  FeeDetailItem,
 } from './form1Types';
 import { apiInstance } from '../api';
 
@@ -312,72 +312,42 @@ const normalizeFeeDetailItem = (
     'Id'
   );
   const appIdVal = pickField(obj, 'appId', 'AppId');
-  const classNameVal = pickField(
+  const classVal = pickField(
     obj,
     'className',
     'ClassName',
     'class',
-    'Class'
+    'Class',
+    'classId',
+    'ClassId'
   );
-  const streamVal = pickField(obj, 'stream', 'Stream');
-  const totalStrengthVal = pickField(obj, 'totalStrength', 'TotalStrength');
-  const admissionFeesVal = pickField(
+  const feeHeadVal = pickField(
     obj,
-    'admissionFeesPerStudent',
-    'AdmissionFeesPerStudent',
-    'admissionFees',
-    'AdmissionFees'
+    'feeHead',
+    'FeeHead',
+    'feeType',
+    'FeeType',
+    'particulars',
+    'Particulars'
   );
-  const annualChargesVal = pickField(
+  const amountVal = pickField(
     obj,
-    'annualChargesPerStudent',
-    'AnnualChargesPerStudent',
-    'annualCharges',
-    'AnnualCharges'
+    'amount',
+    'Amount',
+    'feeAmount',
+    'FeeAmount',
+    'annualFee',
+    'AnnualFee'
   );
-  const tuitionFeesVal = pickField(
-    obj,
-    'tuitionFeesPerStudent',
-    'TuitionFeesPerStudent',
-    'tuitionFees',
-    'TuitionFees'
-  );
-  const otherFeesVal = pickField(
-    obj,
-    'anyOtherFeesPerStudent',
-    'AnyOtherFeesPerStudent',
-    'otherFees',
-    'OtherFees'
-  );
-  const feeTypeVal = pickField(obj, 'feeType', 'FeeType', 'type', 'Type');
-
-  let parsedFeeType = Number(feeTypeVal ?? 0);
-  if (Number.isNaN(parsedFeeType) || parsedFeeType <= 0) {
-    if (
-      typeof feeTypeVal === 'string' &&
-      feeTypeVal.trim().toLowerCase().includes('proposed')
-    ) {
-      parsedFeeType = 2;
-    } else {
-      parsedFeeType = 1;
-    }
-  }
 
   return {
     psFeeDetailId: Number(idVal ?? 0),
     appId: Number(appIdVal ?? fallbackAppId),
     className:
-      classNameVal !== undefined && classNameVal !== null
-        ? String(classNameVal)
-        : '',
-    stream:
-      streamVal !== undefined && streamVal !== null ? String(streamVal) : '',
-    totalStrength: Number(totalStrengthVal ?? 0),
-    admissionFeesPerStudent: Number(admissionFeesVal ?? 0),
-    annualChargesPerStudent: Number(annualChargesVal ?? 0),
-    tuitionFeesPerStudent: Number(tuitionFeesVal ?? 0),
-    anyOtherFeesPerStudent: Number(otherFeesVal ?? 0),
-    feeType: parsedFeeType,
+      classVal !== undefined && classVal !== null ? String(classVal) : '',
+    feeHead:
+      feeHeadVal !== undefined && feeHeadVal !== null ? String(feeHeadVal) : '',
+    amount: Number(amountVal ?? 0),
   };
 };
 
@@ -447,6 +417,7 @@ export const fetchForm1Master = createAsyncThunk<
 
     let targetKeys: Form1MasterKey[] = ALL_MASTER_KEYS;
     let forceRefresh = false;
+    let explicitAppId: number | undefined = undefined;
 
     if (typeof arg === 'string') {
       targetKeys = [arg];
@@ -454,6 +425,7 @@ export const fetchForm1Master = createAsyncThunk<
       targetKeys = arg;
     } else if (arg && typeof arg === 'object') {
       forceRefresh = Boolean(arg.forceRefresh);
+      explicitAppId = arg.appId;
       if (arg.keys) {
         targetKeys = Array.isArray(arg.keys) ? arg.keys : [arg.keys];
       }
@@ -481,8 +453,16 @@ export const fetchForm1Master = createAsyncThunk<
       keysToFetch.map(async (key) => {
         try {
           const endpoint = MASTER_ENDPOINTS[key];
+          const resolvedHeadsAppId = resolveActiveAppId(
+            explicitAppId,
+            form1.savedAppId
+          );
+
           const response = await apiInstance.get<GenericApiResponse<unknown>>(
-            endpoint
+            endpoint,
+            key === 'form1Heads'
+              ? { params: { appId: resolvedHeadsAppId } }
+              : undefined
           );
 
           if (response.data?.status === false) {
@@ -1678,6 +1658,45 @@ const form1Slice = createSlice({
           state.staffDetails = rawStaffList
             .map((s) => normalizeStaffDetailItem(s, fallbackId))
             .filter((s): s is StaffDetailItem => s !== null);
+        }
+        let rawFeeList: unknown[] = [];
+        if (Array.isArray(rawSec)) {
+          rawFeeList = rawSec;
+        } else if (rawSec && typeof rawSec === 'object') {
+          const obj = rawSec as Record<string, unknown>;
+          const feeCandidate =
+            obj.FeeDetailsList ??
+            obj.feeDetailsList ??
+            obj.FeeDetailList ??
+            obj.feeDetailList ??
+            obj.FeeList ??
+            obj.feeList ??
+            obj.feeDetails ??
+            obj.FeeDetails ??
+            obj.list ??
+            obj.data;
+
+          if (
+            typeof feeCandidate === 'string' &&
+            feeCandidate.trim().length > 0
+          ) {
+            try {
+              const parsed = JSON.parse(feeCandidate);
+              if (Array.isArray(parsed)) {
+                rawFeeList = parsed;
+              }
+            } catch {
+              rawFeeList = [];
+            }
+          } else if (Array.isArray(feeCandidate)) {
+            rawFeeList = feeCandidate;
+          }
+        }
+
+        if (rawFeeList.length > 0 || headLower.includes('fee')) {
+          state.feeDetails = rawFeeList
+            .map((f) => normalizeFeeDetailItem(f, fallbackId))
+            .filter((f): f is FeeDetailItem => f !== null);
         }
       })
       .addCase(fetchForm1SectionDetails.rejected, (state, action) => {

@@ -135,11 +135,8 @@ export const ClassRoomDetails = forwardRef<
 
   const resolvedHeadCode = useMemo(() => {
     if (headCode) return headCode;
-    const found = form1Heads?.sideBarHeads?.find(
-      (h) =>
-        h.headCode?.toLowerCase().includes('class') ||
-        h.headTitle?.toLowerCase().includes('class room') ||
-        h.headTitle?.toLowerCase().includes('classroom')
+    const found = form1Heads?.sideBarHeads?.find((h) =>
+      h.headCode?.toLowerCase().includes('ClassRoom')
     );
     return found?.headCode || 'ClassRoom';
   }, [headCode, form1Heads]);

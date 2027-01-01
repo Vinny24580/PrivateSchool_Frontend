@@ -68,7 +68,6 @@ export const CommitteeMembers = forwardRef<
   >({});
   const [localError, setLocalError] = useState<string | null>(null);
 
-  // Resolve AppId from form1Heads -> propAppId -> savedAppId -> fallback 26464
   const resolvedAppId = (() => {
     const headWithId = form1Heads?.sideBarHeads?.find(
       (h) => h.appId !== null && Number(h.appId) > 0
