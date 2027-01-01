@@ -274,6 +274,36 @@ export interface SaveFeeStructurePayload {
   isChargeAsRule: boolean;
 }
 
+export interface FeeDetailItem {
+  psFeeDetailId: number;
+  appId: number;
+  className: string;
+  stream?: string | null;
+  totalStrength: number;
+  admissionFeesPerStudent: number;
+  annualChargesPerStudent: number;
+  tuitionFeesPerStudent: number;
+  anyOtherFeesPerStudent: number;
+  feeType: number; // 1 = Actual, 2 = Proposed
+}
+
+export interface SaveFeeDetailPayload {
+  appId: number;
+  className: string;
+  stream: string;
+  totalStrength: number;
+  admissionFeesPerStudent: number;
+  annualChargesPerStudent: number;
+  tuitionFeesPerStudent: number;
+  anyOtherFeesPerStudent: number;
+  feeType: number; // 1 = Actual, 2 = Proposed
+}
+
+export interface RemoveFeeDetailPayload {
+  appId: number;
+  psFeeDetailId: number;
+}
+
 export interface Form1State extends Form1MasterData {
   loadingByKey: Record<Form1MasterKey, boolean>;
   loading: boolean;
@@ -322,6 +352,12 @@ export interface Form1State extends Form1MasterData {
   savingFeeStructure: boolean;
   saveFeeStructureError: string | null;
   saveFeeStructureSuccess: string | null;
+
+  feeDetails: FeeDetailItem[];
+  savingFeeDetail: boolean;
+  removingFeeDetailId: number | null;
+  feeDetailActionError: string | null;
+  feeDetailActionSuccess: string | null;
 
   activeSectionHeadCode: string | null;
   activeSectionDetails: unknown | null;

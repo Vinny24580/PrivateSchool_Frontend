@@ -19,7 +19,7 @@ import CommitteeMembers, {
   CommitteeMembersRef,
 } from './components/CommitteeMembers/CommitteeMembers';
 import Enclosures from './components/Enclosures/Enclosures';
-import FeeDetails from './components/FeeDetails/FeeDetails';
+import FeeDetails, { FeeDetailsRef } from './components/FeeDetails/FeeDetails';
 import FeeStructure, {
   FeeStructureRef,
 } from './components/FeeStructure/FeeStructure';
@@ -40,18 +40,33 @@ import StaffStatement, {
 } from './components/StaffStatement/StaffStatement';
 import { steps } from './data/steps';
 
+// Exact headCode mapping from GetForm1Heads -> sideBarHeads
+const STEP_EXACT_HEAD_CODES: Record<string, string> = {
+  general: 'GenInfo',
+  'managing-committee': 'MgmCom',
+  'committee-members': 'MgmComList',
+  'land-details': 'Land',
+  'building-details': 'Build',
+  'class-rooms': 'ClassRoom',
+  'staff-statement': 'Staff',
+  'staff-details': 'StaffDetail',
+  'fee-structure': 'Fee',
+  'fee-details': 'FeeDetail',
+  enclosures: 'Encl',
+};
+
 const STEP_HEAD_KEYWORDS: Record<string, string[]> = {
-  general: ['general', 'gen'],
-  'managing-committee': ['managing committee', 'managing', 'manag', 'mc'],
-  'committee-members': ['committee member', 'member'],
-  'land-details': ['land'],
-  'building-details': ['building'],
-  'class-rooms': ['class room', 'classroom'],
-  'staff-statement': ['staff statement', 'statement'],
-  'staff-details': ['staff detail', 'staff'],
-  'fee-structure': ['fee structure'],
-  'fee-details': ['fee detail', 'fee'],
-  enclosures: ['enclosure', 'document'],
+  general: ['general information', 'geninfo'],
+  'managing-committee': ['managing committee', 'mgmcom'],
+  'committee-members': ['committee members', 'mgmcomlist'],
+  'land-details': ['land details', 'land'],
+  'building-details': ['building details', 'build'],
+  'class-rooms': ['class rooms detail', 'classroom'],
+  'staff-statement': ['staff statement', 'staff'],
+  'staff-details': ['staff details', 'staffdetail'],
+  'fee-structure': ['fee structure', 'fee'],
+  'fee-details': ['fee details', 'feedetail'],
+  enclosures: ['enclosures', 'encl'],
 };
 
 const findHeadForStep = (
@@ -61,13 +76,24 @@ const findHeadForStep = (
 ): Form1SideBarHead | null => {
   if (!sideBarHeads.length) return null;
 
+  // 1. First try exact headCode match (case-insensitive)
+  const expectedCode = STEP_EXACT_HEAD_CODES[stepKey];
+  if (expectedCode) {
+    const exactMatch = sideBarHeads.find(
+      (head) =>
+        (head.headCode || '').trim().toLowerCase() ===
+        expectedCode.toLowerCase()
+    );
+    if (exactMatch) return exactMatch;
+  }
+
+  // 2. Fallback to exact headTitle / keyword match
   const keywords = STEP_HEAD_KEYWORDS[stepKey] ?? [stepKey.replace('-', ' ')];
   const matched = sideBarHeads.find((head) => {
-    const title = (head.headTitle || '').toLowerCase();
-    const code = (head.headCode || '').toLowerCase();
+    const title = (head.headTitle || '').trim().toLowerCase();
+    const code = (head.headCode || '').trim().toLowerCase();
     return keywords.some(
-      (kw) =>
-        title.includes(kw.toLowerCase()) || code.includes(kw.toLowerCase())
+      (kw) => title === kw.toLowerCase() || code === kw.toLowerCase()
     );
   });
 
@@ -89,6 +115,7 @@ export function EstablishmentAndUpgradation() {
   const staffStatementRef = useRef<StaffStatementRef>(null);
   const staffDetailsRef = useRef<StaffDetailsRef>(null);
   const feeStructureRef = useRef<FeeStructureRef>(null);
+  const feeDetailsRef = useRef<FeeDetailsRef>(null);
   const [canAccessCommitteeMembers, setCanAccessCommitteeMembers] =
     useState<boolean>(false);
 
@@ -102,6 +129,7 @@ export function EstablishmentAndUpgradation() {
     savingStaffStatement,
     savingStaffDetail,
     savingFeeStructure,
+    savingFeeDetail,
     savedAppId,
     form1Heads,
     activeSectionHeadCode,
@@ -126,7 +154,7 @@ export function EstablishmentAndUpgradation() {
 
   const CommitteeMembersHead = useMemo(() => {
     const sideBarHeads = form1Heads?.sideBarHeads ?? [];
-    return findHeadForStep(sideBarHeads, 'committee-members', 1);
+    return findHeadForStep(sideBarHeads, 'committee-members', 2);
   }, [form1Heads]);
 
   const landDetailsHead = useMemo(() => {
@@ -177,6 +205,12 @@ export function EstablishmentAndUpgradation() {
     return findHeadForStep(sideBarHeads, 'fee-structure', idx !== -1 ? idx : 8);
   }, [form1Heads]);
 
+  const feeDetailsHead = useMemo(() => {
+    const sideBarHeads = form1Heads?.sideBarHeads ?? [];
+    const idx = steps.findIndex((s) => s.key === 'fee-details');
+    return findHeadForStep(sideBarHeads, 'fee-details', idx !== -1 ? idx : 9);
+  }, [form1Heads]);
+
   const resolvedAppId = useMemo(() => {
     const headAppId = Number(activeHeadItem?.appId ?? 0);
     if (headAppId > 0) return headAppId;
@@ -193,7 +227,7 @@ export function EstablishmentAndUpgradation() {
 
   const hasAppId = resolvedAppId > 0;
   const currentHeadCode = activeHeadItem?.headCode ?? '';
-  const mcHeadCode = managingCommitteeHead?.headCode || 'MANAGING_COMMITTEE';
+  const mcHeadCode = managingCommitteeHead?.headCode || 'MgmCom';
 
   useEffect(() => {
     if (resolvedAppId > 0 && mcHeadCode) {
@@ -372,6 +406,7 @@ export function EstablishmentAndUpgradation() {
       }
       return;
     }
+
     if (activeStep.key === 'fee-structure' && feeStructureRef.current) {
       const isSaved = await feeStructureRef.current.submitForm();
       if (isSaved) {
@@ -379,6 +414,15 @@ export function EstablishmentAndUpgradation() {
       }
       return;
     }
+
+    if (activeStep.key === 'fee-details' && feeDetailsRef.current) {
+      const isValid = await feeDetailsRef.current.submitForm();
+      if (isValid) {
+        next();
+      }
+      return;
+    }
+
     if (!hasAppId) {
       return;
     }
@@ -426,6 +470,10 @@ export function EstablishmentAndUpgradation() {
       feeStructureRef.current.resetForm();
       return;
     }
+    if (activeStep.key === 'fee-details' && feeDetailsRef.current) {
+      feeDetailsRef.current.resetForm();
+      return;
+    }
     goTo(0);
   };
 
@@ -438,7 +486,8 @@ export function EstablishmentAndUpgradation() {
     savingClassRoom ||
     savingStaffStatement ||
     savingStaffDetail ||
-    savingFeeStructure;
+    savingFeeStructure ||
+    savingFeeDetail;
 
   const stepViews: Record<string, React.ReactNode> = {
     general: <GeneralInformation ref={generalInfoRef} />,
@@ -451,11 +500,7 @@ export function EstablishmentAndUpgradation() {
       />
     ),
     'committee-members': (
-      <CommitteeMembers
-        ref={committeeMembersRef}
-        appId={resolvedAppId}
-        headCode={CommitteeMembersHead?.headCode}
-      />
+      <CommitteeMembers ref={committeeMembersRef} appId={resolvedAppId} />
     ),
     'land-details': (
       <LandDetails
@@ -499,7 +544,13 @@ export function EstablishmentAndUpgradation() {
         headCode={feeStructureHead?.headCode}
       />
     ),
-    'fee-details': <FeeDetails />,
+    'fee-details': (
+      <FeeDetails
+        ref={feeDetailsRef}
+        appId={resolvedAppId}
+        headCode={feeDetailsHead?.headCode || 'FeeDetail'}
+      />
+    ),
     enclosures: <Enclosures />,
   };
 

@@ -29,6 +29,9 @@ import {
   SaveStaffDetailPayload,
   RemoveStaffDetailPayload,
   SaveFeeStructurePayload,
+  FeeDetailItem,
+  SaveFeeDetailPayload,
+  RemoveFeeDetailPayload,
 } from './form1Types';
 import { apiInstance } from '../api';
 
@@ -108,6 +111,40 @@ const pickField = (
     }
   }
   return undefined;
+};
+
+const normalizeCommitteeMember = (
+  raw: unknown,
+  fallbackAppId: number
+): ManagingCommitteeMemberItem | null => {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+
+  const idVal = pickField(
+    obj,
+    'psMgmtCommListId',
+    'PsMgmtCommListId',
+    'id',
+    'Id',
+    'memberId',
+    'MemberId'
+  );
+  const appIdVal = pickField(obj, 'appId', 'AppId');
+  const nameVal = pickField(obj, 'name', 'Name', 'memberName', 'MemberName');
+  const ageVal = pickField(obj, 'age', 'Age');
+  const qualVal = pickField(obj, 'qualification', 'Qualification');
+  const profVal = pickField(obj, 'profession', 'Profession');
+  const desigVal = pickField(obj, 'designation', 'Designation');
+
+  return {
+    psMgmtCommListId: Number(idVal ?? 0),
+    appId: Number(appIdVal ?? fallbackAppId),
+    name: nameVal !== undefined ? String(nameVal) : '',
+    age: Number(ageVal ?? 0),
+    qualification: qualVal !== undefined ? String(qualVal) : '',
+    profession: profVal !== undefined ? String(profVal) : '',
+    designation: desigVal !== undefined ? String(desigVal) : '',
+  };
 };
 
 const normalizeClassRoomItem = (
@@ -257,6 +294,93 @@ const normalizeStaffDetailItem = (
   };
 };
 
+const normalizeFeeDetailItem = (
+  raw: unknown,
+  fallbackAppId: number
+): FeeDetailItem | null => {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+
+  const idVal = pickField(
+    obj,
+    'psFeeDetailId',
+    'PsFeeDetailId',
+    'PSFeeDetailId',
+    'feeDetailId',
+    'FeeDetailId',
+    'id',
+    'Id'
+  );
+  const appIdVal = pickField(obj, 'appId', 'AppId');
+  const classNameVal = pickField(
+    obj,
+    'className',
+    'ClassName',
+    'class',
+    'Class'
+  );
+  const streamVal = pickField(obj, 'stream', 'Stream');
+  const totalStrengthVal = pickField(obj, 'totalStrength', 'TotalStrength');
+  const admissionFeesVal = pickField(
+    obj,
+    'admissionFeesPerStudent',
+    'AdmissionFeesPerStudent',
+    'admissionFees',
+    'AdmissionFees'
+  );
+  const annualChargesVal = pickField(
+    obj,
+    'annualChargesPerStudent',
+    'AnnualChargesPerStudent',
+    'annualCharges',
+    'AnnualCharges'
+  );
+  const tuitionFeesVal = pickField(
+    obj,
+    'tuitionFeesPerStudent',
+    'TuitionFeesPerStudent',
+    'tuitionFees',
+    'TuitionFees'
+  );
+  const otherFeesVal = pickField(
+    obj,
+    'anyOtherFeesPerStudent',
+    'AnyOtherFeesPerStudent',
+    'otherFees',
+    'OtherFees'
+  );
+  const feeTypeVal = pickField(obj, 'feeType', 'FeeType', 'type', 'Type');
+
+  let parsedFeeType = Number(feeTypeVal ?? 0);
+  if (Number.isNaN(parsedFeeType) || parsedFeeType <= 0) {
+    if (
+      typeof feeTypeVal === 'string' &&
+      feeTypeVal.trim().toLowerCase().includes('proposed')
+    ) {
+      parsedFeeType = 2;
+    } else {
+      parsedFeeType = 1;
+    }
+  }
+
+  return {
+    psFeeDetailId: Number(idVal ?? 0),
+    appId: Number(appIdVal ?? fallbackAppId),
+    className:
+      classNameVal !== undefined && classNameVal !== null
+        ? String(classNameVal)
+        : '',
+    stream:
+      streamVal !== undefined && streamVal !== null ? String(streamVal) : '',
+    totalStrength: Number(totalStrengthVal ?? 0),
+    admissionFeesPerStudent: Number(admissionFeesVal ?? 0),
+    annualChargesPerStudent: Number(annualChargesVal ?? 0),
+    tuitionFeesPerStudent: Number(tuitionFeesVal ?? 0),
+    anyOtherFeesPerStudent: Number(otherFeesVal ?? 0),
+    feeType: parsedFeeType,
+  };
+};
+
 // Extracts appId reliably from any API response shape
 const extractAppIdFromResponse = (raw: unknown): number => {
   if (!raw) return 0;
@@ -305,40 +429,6 @@ const resolveActiveAppId = (
     return Number(storeSavedId);
   }
   return DEFAULT_FALLBACK_APP_ID;
-};
-
-const normalizeCommitteeMember = (
-  raw: unknown,
-  fallbackAppId: number
-): ManagingCommitteeMemberItem | null => {
-  if (!raw || typeof raw !== 'object') return null;
-  const obj = raw as Record<string, unknown>;
-
-  const idVal = pickField(
-    obj,
-    'psMgmtCommListId',
-    'PsMgmtCommListId',
-    'id',
-    'Id',
-    'memberId',
-    'MemberId'
-  );
-  const appIdVal = pickField(obj, 'appId', 'AppId');
-  const nameVal = pickField(obj, 'name', 'Name', 'memberName', 'MemberName');
-  const ageVal = pickField(obj, 'age', 'Age');
-  const qualVal = pickField(obj, 'qualification', 'Qualification');
-  const profVal = pickField(obj, 'profession', 'Profession');
-  const desigVal = pickField(obj, 'designation', 'Designation');
-
-  return {
-    psMgmtCommListId: Number(idVal ?? 0),
-    appId: Number(appIdVal ?? fallbackAppId),
-    name: nameVal !== undefined ? String(nameVal) : '',
-    age: Number(ageVal ?? 0),
-    qualification: qualVal !== undefined ? String(qualVal) : '',
-    profession: profVal !== undefined ? String(profVal) : '',
-    designation: desigVal !== undefined ? String(desigVal) : '',
-  };
 };
 
 interface SetSingleMasterPayload<K extends Form1MasterKey = Form1MasterKey> {
@@ -1174,6 +1264,125 @@ export const saveForm1FeeStructure = createAsyncThunk<
   }
 );
 
+export const saveForm1FeeDetail = createAsyncThunk<
+  { message: string },
+  { payload: SaveFeeDetailPayload; headCode?: string },
+  {
+    state: { form1: Form1State };
+    dispatch: ThunkDispatch<{ form1: Form1State }, unknown, UnknownAction>;
+    rejectValue: string;
+  }
+>(
+  'form1/saveFeeDetail',
+  async ({ payload, headCode }, { getState, dispatch, rejectWithValue }) => {
+    const resolvedId = resolveActiveAppId(
+      payload.appId,
+      getState().form1.savedAppId
+    );
+    const finalPayload: SaveFeeDetailPayload = {
+      ...payload,
+      appId: resolvedId,
+    };
+
+    try {
+      const response = await apiInstance.post<GenericApiResponse<unknown>>(
+        '/Form1/SaveFeeDetail',
+        finalPayload
+      );
+
+      if (response.data?.status === false) {
+        return rejectWithValue(
+          response.data?.message || 'Failed to save fee detail'
+        );
+      }
+
+      const extractedId = extractAppIdFromResponse(response.data?.response);
+      const activeId = extractedId > 0 ? extractedId : resolvedId;
+      if (extractedId > 0) {
+        dispatch(setSavedAppId(extractedId));
+      }
+
+      const targetHeadCode =
+        headCode || getState().form1.activeSectionHeadCode || 'FEE_DETAILS';
+      if (targetHeadCode) {
+        await dispatch(
+          fetchForm1SectionDetails({
+            appId: activeId,
+            headCode: targetHeadCode,
+          })
+        );
+      }
+
+      dispatch(fetchForm1Master({ keys: 'form1Heads', forceRefresh: true }));
+
+      return {
+        message: response.data?.message || 'Fee detail added successfully.',
+      };
+    } catch (err) {
+      return rejectWithValue(
+        extractErrorMessage(err, 'Failed to save fee detail')
+      );
+    }
+  }
+);
+
+export const removeForm1FeeDetail = createAsyncThunk<
+  { message: string; psFeeDetailId: number },
+  { payload: RemoveFeeDetailPayload; headCode?: string },
+  {
+    state: { form1: Form1State };
+    dispatch: ThunkDispatch<{ form1: Form1State }, unknown, UnknownAction>;
+    rejectValue: string;
+  }
+>(
+  'form1/removeFeeDetail',
+  async ({ payload, headCode }, { getState, dispatch, rejectWithValue }) => {
+    const resolvedId = resolveActiveAppId(
+      payload.appId,
+      getState().form1.savedAppId
+    );
+    const finalPayload: RemoveFeeDetailPayload = {
+      appId: resolvedId,
+      psFeeDetailId: payload.psFeeDetailId,
+    };
+
+    try {
+      const response = await apiInstance.post<GenericApiResponse<unknown>>(
+        '/Form1/RemoveFeeDetail',
+        finalPayload
+      );
+
+      if (response.data?.status === false) {
+        return rejectWithValue(
+          response.data?.message || 'Failed to remove fee detail'
+        );
+      }
+
+      const targetHeadCode =
+        headCode || getState().form1.activeSectionHeadCode || 'FEE_DETAILS';
+      if (targetHeadCode) {
+        await dispatch(
+          fetchForm1SectionDetails({
+            appId: resolvedId,
+            headCode: targetHeadCode,
+          })
+        );
+      }
+
+      dispatch(fetchForm1Master({ keys: 'form1Heads', forceRefresh: true }));
+
+      return {
+        message: response.data?.message || 'Fee detail removed successfully.',
+        psFeeDetailId: payload.psFeeDetailId,
+      };
+    } catch (err) {
+      return rejectWithValue(
+        extractErrorMessage(err, 'Failed to remove fee detail')
+      );
+    }
+  }
+);
+
 const initialLoadingByKey: Record<Form1MasterKey, boolean> = {
   applicationTypes: false,
   schoolStages: false,
@@ -1253,6 +1462,12 @@ const initialState: Form1State = {
   saveFeeStructureError: null,
   saveFeeStructureSuccess: null,
 
+  feeDetails: [],
+  savingFeeDetail: false,
+  removingFeeDetailId: null,
+  feeDetailActionError: null,
+  feeDetailActionSuccess: null,
+
   activeSectionHeadCode: null,
   activeSectionDetails: null,
   loadingSectionDetails: false,
@@ -1327,6 +1542,10 @@ const form1Slice = createSlice({
     resetSaveFeeStructureStatus: (state) => {
       state.saveFeeStructureError = null;
       state.saveFeeStructureSuccess = null;
+    },
+    resetFeeDetailActionStatus: (state) => {
+      state.feeDetailActionError = null;
+      state.feeDetailActionSuccess = null;
     },
     resetForm1State: () => initialState,
   },
@@ -1623,7 +1842,6 @@ const form1Slice = createSlice({
           action.payload ?? 'Failed to save staff statement.';
       })
 
-      // Save Staff Details
       .addCase(saveForm1StaffDetails.pending, (state) => {
         state.savingStaffDetail = true;
         state.staffDetailActionError = null;
@@ -1639,7 +1857,6 @@ const form1Slice = createSlice({
           action.payload || 'Failed to save staff details';
       })
 
-      // Remove Staff Detail
       .addCase(removeForm1StaffDetail.pending, (state, action) => {
         state.removingStaffDetailId =
           action.meta.arg.payload.psStaffStatementId;
@@ -1660,7 +1877,6 @@ const form1Slice = createSlice({
           action.payload || 'Failed to remove staff detail';
       })
 
-      // save  fee structure
       .addCase(saveForm1FeeStructure.pending, (state) => {
         state.savingFeeStructure = true;
         state.saveFeeStructureError = null;
@@ -1674,6 +1890,39 @@ const form1Slice = createSlice({
         state.savingFeeStructure = false;
         state.saveFeeStructureError =
           action.payload || 'Failed to save Fee Structure';
+      })
+
+      .addCase(saveForm1FeeDetail.pending, (state) => {
+        state.savingFeeDetail = true;
+        state.feeDetailActionError = null;
+        state.feeDetailActionSuccess = null;
+      })
+      .addCase(saveForm1FeeDetail.fulfilled, (state, action) => {
+        state.savingFeeDetail = false;
+        state.feeDetailActionSuccess = action.payload.message;
+      })
+      .addCase(saveForm1FeeDetail.rejected, (state, action) => {
+        state.savingFeeDetail = false;
+        state.feeDetailActionError =
+          action.payload || 'Failed to save fee detail';
+      })
+
+      .addCase(removeForm1FeeDetail.pending, (state, action) => {
+        state.removingFeeDetailId = action.meta.arg.payload.psFeeDetailId;
+        state.feeDetailActionError = null;
+        state.feeDetailActionSuccess = null;
+      })
+      .addCase(removeForm1FeeDetail.fulfilled, (state, action) => {
+        state.removingFeeDetailId = null;
+        state.feeDetailActionSuccess = action.payload.message;
+        state.feeDetails = state.feeDetails.filter(
+          (item) => item.psFeeDetailId !== action.payload.psFeeDetailId
+        );
+      })
+      .addCase(removeForm1FeeDetail.rejected, (state, action) => {
+        state.removingFeeDetailId = null;
+        state.feeDetailActionError =
+          action.payload || 'Failed to remove fee detail';
       });
   },
 });
@@ -1692,6 +1941,7 @@ export const {
   resetClassRoomActionStatus,
   resetStaffDetailActionStatus,
   resetSaveFeeStructureStatus,
+  resetFeeDetailActionStatus,
   resetForm1State,
 } = form1Slice.actions;
 
