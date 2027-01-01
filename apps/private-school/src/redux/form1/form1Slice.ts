@@ -28,6 +28,7 @@ import {
   StaffDetailItem,
   SaveStaffDetailPayload,
   RemoveStaffDetailPayload,
+  SaveFeeStructurePayload,
 } from './form1Types';
 import { apiInstance } from '../api';
 
@@ -465,7 +466,6 @@ export const fetchForm1Master = createAsyncThunk<
   }
 );
 
-// GET /Form1/GetForm1SectionDetails?AppId=26464&headCode=XYZ
 export const fetchForm1SectionDetails = createAsyncThunk<
   { headCode: string; data: unknown; extractedAppId: number },
   FetchSectionDetailsParams,
@@ -993,7 +993,6 @@ export const saveForm1StaffStatement = createAsyncThunk<
   }
 });
 
-// POST /Form1/SaveStaffDetails
 export const saveForm1StaffDetails = createAsyncThunk<
   { message: string },
   { payload: SaveStaffDetailPayload; headCode?: string },
@@ -1056,7 +1055,6 @@ export const saveForm1StaffDetails = createAsyncThunk<
   }
 );
 
-// POST /Form1/RemoveStaffDetail
 export const removeForm1StaffDetail = createAsyncThunk<
   { message: string; psStaffStatementId: number },
   { payload: RemoveStaffDetailPayload; headCode?: string },
@@ -1109,6 +1107,68 @@ export const removeForm1StaffDetail = createAsyncThunk<
     } catch (err) {
       return rejectWithValue(
         extractErrorMessage(err, 'Failed to remove staff detail')
+      );
+    }
+  }
+);
+
+export const saveForm1FeeStructure = createAsyncThunk<
+  { message: string },
+  { payload: SaveFeeStructurePayload; headCode?: string },
+  {
+    state: { form1: Form1State };
+    dispatch: ThunkDispatch<{ form1: Form1State }, unknown, UnknownAction>;
+    rejectValue: string;
+  }
+>(
+  'form1/saveFeeStructure',
+  async ({ payload, headCode }, { getState, dispatch, rejectWithValue }) => {
+    const resolvedId = resolveActiveAppId(
+      payload.appId,
+      getState().form1.savedAppId
+    );
+    const finalPayload: SaveFeeStructurePayload = {
+      ...payload,
+      appId: resolvedId,
+    };
+
+    try {
+      const response = await apiInstance.post<GenericApiResponse<unknown>>(
+        '/Form1/SaveFeeStructure',
+        finalPayload
+      );
+
+      if (response.data?.status === false) {
+        return rejectWithValue(
+          response.data?.message || 'Failed to save Fee Structure'
+        );
+      }
+
+      const extractedId = extractAppIdFromResponse(response.data?.response);
+      const activeId = extractedId > 0 ? extractedId : resolvedId;
+      if (extractedId > 0) {
+        dispatch(setSavedAppId(extractedId));
+      }
+
+      const targetHeadCode =
+        headCode || getState().form1.activeSectionHeadCode || '';
+      if (targetHeadCode) {
+        await dispatch(
+          fetchForm1SectionDetails({
+            appId: activeId,
+            headCode: targetHeadCode,
+          })
+        );
+      }
+
+      dispatch(fetchForm1Master({ keys: 'form1Heads', forceRefresh: true }));
+
+      return {
+        message: response.data?.message || 'Fee Structure saved successfully.',
+      };
+    } catch (err) {
+      return rejectWithValue(
+        extractErrorMessage(err, 'Failed to save Fee Structure')
       );
     }
   }
@@ -1189,6 +1249,10 @@ const initialState: Form1State = {
   staffDetailActionError: null,
   staffDetailActionSuccess: null,
 
+  savingFeeStructure: false,
+  saveFeeStructureError: null,
+  saveFeeStructureSuccess: null,
+
   activeSectionHeadCode: null,
   activeSectionDetails: null,
   loadingSectionDetails: false,
@@ -1259,6 +1323,10 @@ const form1Slice = createSlice({
     resetStaffDetailActionStatus: (state) => {
       state.staffDetailActionError = null;
       state.staffDetailActionSuccess = null;
+    },
+    resetSaveFeeStructureStatus: (state) => {
+      state.saveFeeStructureError = null;
+      state.saveFeeStructureSuccess = null;
     },
     resetForm1State: () => initialState,
   },
@@ -1590,6 +1658,22 @@ const form1Slice = createSlice({
         state.removingStaffDetailId = null;
         state.staffDetailActionError =
           action.payload || 'Failed to remove staff detail';
+      })
+
+      // save  fee structure
+      .addCase(saveForm1FeeStructure.pending, (state) => {
+        state.savingFeeStructure = true;
+        state.saveFeeStructureError = null;
+        state.saveFeeStructureSuccess = null;
+      })
+      .addCase(saveForm1FeeStructure.fulfilled, (state, action) => {
+        state.savingFeeStructure = false;
+        state.saveFeeStructureSuccess = action.payload.message;
+      })
+      .addCase(saveForm1FeeStructure.rejected, (state, action) => {
+        state.savingFeeStructure = false;
+        state.saveFeeStructureError =
+          action.payload || 'Failed to save Fee Structure';
       });
   },
 });
@@ -1607,6 +1691,7 @@ export const {
   resetSaveBuildingDetailsStatus,
   resetClassRoomActionStatus,
   resetStaffDetailActionStatus,
+  resetSaveFeeStructureStatus,
   resetForm1State,
 } = form1Slice.actions;
 

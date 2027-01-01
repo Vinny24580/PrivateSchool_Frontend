@@ -266,6 +266,14 @@ export interface RemoveStaffDetailPayload {
   psStaffStatementId: number;
 }
 
+export interface SaveFeeStructurePayload {
+  appId: number;
+  isClassWiseFee: boolean;
+  isDisplayedOnNoticeBoard: boolean;
+  isIssueFeeReceipt: boolean;
+  isChargeAsRule: boolean;
+}
+
 export interface Form1State extends Form1MasterData {
   loadingByKey: Record<Form1MasterKey, boolean>;
   loading: boolean;
@@ -310,6 +318,10 @@ export interface Form1State extends Form1MasterData {
   removingStaffDetailId: number | null;
   staffDetailActionError: string | null;
   staffDetailActionSuccess: string | null;
+
+  savingFeeStructure: boolean;
+  saveFeeStructureError: string | null;
+  saveFeeStructureSuccess: string | null;
 
   activeSectionHeadCode: string | null;
   activeSectionDetails: unknown | null;
